@@ -1,7 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { FunnelIcon } from "@heroicons/react/24/outline";
+
+const FilterDrawerClearContext = createContext<
+  ((active: boolean, clear: () => void) => void) | null
+>(null);
+
+/** Sidebars report whether anything is selected so the drawer can show Clear all. */
+export function useFilterDrawerClear() {
+  return useContext(FilterDrawerClearContext);
+}
 
 export default function FilterDrawer({
   children,
@@ -9,7 +26,13 @@ export default function FilterDrawer({
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [canClear, setCanClear] = useState(false);
+  const clearRef = useRef<(() => void) | null>(null);
   const close = useCallback(() => setOpen(false), []);
+  const reportClear = useCallback((active: boolean, clear: () => void) => {
+    clearRef.current = clear;
+    setCanClear((current) => (current === active ? current : active));
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -38,7 +61,7 @@ export default function FilterDrawer({
   }, [open]);
 
   return (
-    <>
+    <FilterDrawerClearContext.Provider value={reportClear}>
       {open && (
         <button
           type="button"
@@ -56,6 +79,15 @@ export default function FilterDrawer({
       >
         {children(close)}
       </div>
+      {canClear && (
+        <button
+          type="button"
+          onClick={() => clearRef.current?.()}
+          className="inline-flex items-center rounded-md px-3 py-2 text-sm font-medium text-primary hover:underline"
+        >
+          Clear all
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -64,6 +96,6 @@ export default function FilterDrawer({
         <FunnelIcon className="h-5 w-5" aria-hidden="true" />
         Filters
       </button>
-    </>
+    </FilterDrawerClearContext.Provider>
   );
 }
