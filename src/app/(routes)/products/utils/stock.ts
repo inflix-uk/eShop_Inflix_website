@@ -7,6 +7,8 @@
  *  - Quantity above 0: can be bought.
  */
 
+import { productOptionKeys, variantHasOption } from "./variantOptionMatch";
+
 /** Stock as a number, or null when the quantity field is blank. */
 export function variantQuantity(variant: any): number | null {
   const q = variant?.Quantity;
@@ -52,6 +54,8 @@ export function withOnlyActiveVariants<T extends { variantValues?: any[]; varian
   if (active.length === 0 || active.length === product.variantValues.length) return product;
 
   const activeNames = active.map((v) => ` ${words(v?.name)} `);
+  // Whole option names, longest wins: an active "rose gold" variant doesn't keep "Gold".
+  const knownKeys = productOptionKeys(product.variantNames);
   const variantNames = Array.isArray(product.variantNames)
     ? product.variantNames.map((picker: any) => {
         if (!picker || !Array.isArray(picker.options)) return picker;
@@ -60,8 +64,10 @@ export function withOnlyActiveVariants<T extends { variantValues?: any[]; varian
           if (!w) return true;
           // "128 GB" vs "128gb": sizes are also compared without spaces.
           const squashed = /\d/.test(w) ? w.replace(/ /g, "") : null;
-          return activeNames.some(
-            (name) => name.includes(` ${w} `) || (squashed !== null && name.replace(/ /g, "").includes(squashed))
+          return active.some(
+            (v, i) =>
+              variantHasOption(v?.name, optionText(o), knownKeys) ||
+              (squashed !== null && activeNames[i].replace(/ /g, "").includes(squashed))
           );
         });
         // Option names that don't appear in variant names can't be matched; keep them.

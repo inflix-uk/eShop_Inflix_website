@@ -10,6 +10,7 @@ import {
   getVariantKind,
   getVariantSelectLabel,
 } from "../utils/variantUtils";
+import { productOptionKeys, variantHasAllOptions } from "../utils/variantOptionMatch";
 import Select, { components, OptionProps, SingleValueProps } from "react-select";
 import Image from "next/image";
 // const RadioGroup = dynamic(
@@ -67,6 +68,12 @@ export default function VariantFields({
   // Format variant name for display (e.g., "Variant Storage" -> "Storage")
   const formatVariantName = formatVariantDisplayName;
 
+  // Every option of the product, so "Gold" never matches a "Rose Gold" variant nor
+  // "Good" a "Very Good" one (utils/variantOptionMatch.ts).
+  const knownOptionKeys = productOptionKeys(product?.variantNames);
+  const hasOptions = (variantName: string, options: unknown[]) =>
+    variantHasAllOptions(variantName, options, knownOptionKeys);
+
   // Function to get image URL for a variant option (used in dropdown)
   const getImageForOption = (optionSlug: string): string | null => {
     // Normalize the option slug for matching
@@ -98,25 +105,13 @@ export default function VariantFields({
 
   // Function to get preview image for a color variant
   const getPreviewImageForColor = (colorName: string) => {
-    // Normalize function for matching
-    const normalize = (str: string) => str?.toLowerCase()?.replace(/_/g, ' ')?.replace(/-/g, ' ')?.trim() || '';
-
     // Get current selections (case-insensitive)
     const currentStorage = getSelectedOptionValue(selectedOptions, "storage");
     const currentCondition = getSelectedOptionValue(selectedOptions, "condition");
 
     const matchedVariant = product.variantValues.find(
-      (v: { name: string; variantImages?: any[] }) => {
-        const normalizedVariantName = normalize(v.name);
-        const normalizedColor = normalize(colorName);
-        const normalizedStorage = normalize(currentStorage);
-        const normalizedCondition = normalize(currentCondition);
-
-        // Check if all parts exist in the variant name
-        return normalizedVariantName.includes(normalizedColor) &&
-          normalizedVariantName.includes(normalizedStorage) &&
-          normalizedVariantName.includes(normalizedCondition);
-      }
+      (v: { name: string; variantImages?: any[] }) =>
+        hasOptions(v.name, [colorName, currentStorage, currentCondition])
     );
 
     if (
@@ -429,9 +424,6 @@ export default function VariantFields({
 
               // Only check sold out status if the variant is enabled (not disabled)
               if (!isVariantDisabledState) {
-                // Normalize function for matching
-                const normalize = (str: string) => str?.toLowerCase()?.replace(/_/g, ' ')?.replace(/-/g, ' ')?.trim() || '';
-
                 // Get current selections (case-insensitive)
                 const currentStorage = getSelectedOptionValue(selectedOptions, "storage");
                 const currentCondition = getSelectedOptionValue(selectedOptions, "condition");
@@ -440,49 +432,25 @@ export default function VariantFields({
                 if (getVariantKind(variantName) === "color") {
                   // Check if this specific color option is sold out
                   const variantCombination = product.variantValues.find(
-                    (v: { name: string }) => {
-                      const normalizedVariantName = normalize(v.name);
-                      const normalizedColor = normalize(optionName);
-                      const normalizedStorage = normalize(currentStorage);
-                      const normalizedCondition = normalize(currentCondition);
-
-                      return (
-                        normalizedVariantName.includes(normalizedColor) &&
-                        normalizedVariantName.includes(normalizedStorage) &&
-                        normalizedVariantName.includes(normalizedCondition)
-                      );
-                    }
+                    (v: { name: string }) =>
+                      hasOptions(v.name, [optionName, currentStorage, currentCondition])
                   );
 
                   isOptionSoldOut = checkIfSoldOut(variantCombination);
                   optionVariants = variantCombination ? [variantCombination] : [];
                 } else if (getVariantKind(variantName) === "storage") {
                   // Check if all color options are sold out for this storage and condition
-                  const normalizedOptionName = normalize(optionName);
-                  const normalizedCondition = normalize(currentCondition);
-
                   optionVariants = product.variantValues.filter(
-                    (v: { name: string }) => {
-                      const normalizedVariantName = normalize(v.name);
-                      return normalizedVariantName.includes(normalizedOptionName) &&
-                        normalizedVariantName.includes(normalizedCondition);
-                    }
+                    (v: { name: string }) => hasOptions(v.name, [optionName, currentCondition])
                   );
                   isOptionSoldOut = optionVariants.every((v: any) => checkIfSoldOut(v));
                 } else if (getVariantKind(variantName) === "condition") {
                   // Check if all color and storage options are sold out for this condition
-                  const normalizedOptionName = normalize(optionName);
-                  const normalizedStorage = normalize(currentStorage);
-
                   const withStorage = product.variantValues.filter(
-                    (v: { name: string }) => {
-                      const normalizedVariantName = normalize(v.name);
-                      return normalizedVariantName.includes(normalizedStorage) &&
-                        normalizedVariantName.includes(normalizedOptionName);
-                    }
+                    (v: { name: string }) => hasOptions(v.name, [optionName, currentStorage])
                   );
                   const anyStorage = product.variantValues.filter((v: { name: string }) =>
-                    normalize(v.name).includes(normalizedOptionName)
+                    hasOptions(v.name, [optionName])
                   );
                   isOptionSoldOut =
                     withStorage.every((v: any) => checkIfSoldOut(v)) &&

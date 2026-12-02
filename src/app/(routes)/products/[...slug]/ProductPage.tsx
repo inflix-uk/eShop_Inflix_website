@@ -55,6 +55,7 @@ import ProductExpressCheckout from "../components/ProductExpressCheckout";
 import TrustBoxWidget from "@/app/components/trusBoxWidget";
 import ReviewsSection from "../components/product-detail/reviews-section";
 import { useProductReviews } from "../hooks/useProductReviews";
+import { findVariantBySelection } from "../utils/variantOptionMatch";
 import {
   DATE_FORMAT_OPTIONS,
   DELIVERY_TIME_CUTOFF_HOUR,
@@ -301,11 +302,13 @@ export default function ProductPage({
     let remainingUrl = urlString;
 
     for (const slug of allOptionSlugs) {
-      // Match slug directly since URLs now preserve underscores
-      if (remainingUrl.includes(slug)) {
+      // Whole hyphen-separated parts only, longest slug first: "gold" must not match inside
+      // "rose-gold", nor "28gb" inside "128gb".
+      const padded = `-${remainingUrl}-`;
+      if (padded.includes(`-${slug}-`)) {
         matchedSlugs.push(slug);
-        remainingUrl = remainingUrl
-          .replace(slug, '')
+        remainingUrl = padded
+          .replace(`-${slug}-`, '-')
           .replace(/^-+|-+$/g, '')
           .replace(/-{2,}/g, '-');
       }
@@ -319,25 +322,14 @@ export default function ProductPage({
     !isPurchasable(variantCombination);
 
   const updateSelectedVariant = (selectedOptions: Record<string, string>) => {
-    // Normalize function for matching
-    const normalize = (str: string) => str?.toLowerCase()?.replace(/[\s_-]+/g, '_')?.trim() || '';
-
-    // Find matching variant based on all selected options
-    const selectedVariantCombination = product?.variantValues?.find(
-      (variant) => {
-        return product.variantNames.every((v) => {
-          const optionKey = v.name.trim();
-          const optionKeyLower = optionKey.toLowerCase();
-          let selectedOption = selectedOptions[optionKey] || selectedOptions[optionKeyLower];
-          if (!selectedOption) return false;
-          selectedOption = processOptionValue(optionKey, selectedOption);
-
-          // Normalize both for comparison
-          const normalizedVariantName = normalize(variant.name);
-          const normalizedOption = normalize(selectedOption);
-
-          return normalizedVariantName.includes(normalizedOption);
-        });
+    // Find the variant with every selected option, matching whole option names so
+    // "Gold" never picks a "Rose Gold" variant (see utils/variantOptionMatch.ts).
+    const selectedVariantCombination = findVariantBySelection(
+      product?.variantValues,
+      product?.variantNames,
+      (optionKey) => {
+        const selectedOption = selectedOptions[optionKey] || selectedOptions[optionKey.toLowerCase()];
+        return selectedOption ? processOptionValue(optionKey, selectedOption) : null;
       }
     );
 
@@ -640,38 +632,7 @@ export default function ProductPage({
         [variantName.trim()]: processedSelectedOption,
       };
 
-      const selectedVariantCombination =
-        product?.variantValues.find((variant) => {
-          return product.variantNames.every((v) => {
-            const optionKey = v.name.trim();
-            const optionKeyLower = optionKey.toLowerCase();
-
-            // Case-insensitive key lookup
-            let optionValue = newSelectedOptions[optionKey] ||
-              newSelectedOptions[optionKeyLower] ||
-              newSelectedOptions[optionKey.charAt(0).toUpperCase() + optionKey.slice(1).toLowerCase()];
-
-            if (!optionValue) return false;
-
-            optionValue = processOptionValue(optionKey, optionValue);
-
-            // Normalize variant name for matching (handle underscores and dashes)
-            const normalizedVariantName = variant.name
-              .toLowerCase()
-              .replace(/_/g, ' ')  // Convert underscores to spaces
-              .replace(/-/g, ' '); // Convert dashes to spaces
-
-            // Normalize option value (handle spaces and underscores)
-            const normalizedOptionValue = optionValue
-              .toLowerCase()
-              .replace(/_/g, ' ')
-              .replace(/-/g, ' ')
-              .trim();
-
-            // Check if the option value exists in the variant name
-            return normalizedVariantName.includes(normalizedOptionValue);
-          });
-        }) ?? null;
+      const selectedVariantCombination = findVariant(newSelectedOptions) ?? null;
       const isSelectedVariantSoldOut = selectedVariantCombination
         ? checkIfSoldOut(selectedVariantCombination)
         : true;
@@ -689,39 +650,16 @@ export default function ProductPage({
     });
   };
 
-  const findVariant = (selectedOptions: Record<string, string>) => {
-    return product?.variantValues.find((variant: any) => {
-      return product.variantNames.every((v) => {
-        const optionKey = v.name.trim();
-        const optionKeyLower = optionKey.toLowerCase();
-
-        // Case-insensitive key lookup
-        let optionValue = selectedOptions[optionKey] ||
-          selectedOptions[optionKeyLower] ||
-          selectedOptions[optionKey.charAt(0).toUpperCase() + optionKey.slice(1).toLowerCase()];
-
-        if (!optionValue) return false;
-
-        optionValue = processOptionValue(optionKey, optionValue);
-
-        // Normalize variant name for matching (handle underscores and dashes)
-        const normalizedVariantName = variant.name
-          .toLowerCase()
-          .replace(/_/g, ' ')  // Convert underscores to spaces
-          .replace(/-/g, ' '); // Convert dashes to spaces
-
-        // Normalize option value (handle spaces and underscores)
-        const normalizedOptionValue = optionValue
-          .toLowerCase()
-          .replace(/_/g, ' ')
-          .replace(/-/g, ' ')
-          .trim();
-
-        // Check if the option value exists in the variant name
-        return normalizedVariantName.includes(normalizedOptionValue);
-      });
+  /** Variant with every selected option, matched on whole option names (utils/variantOptionMatch.ts). */
+  const findVariant = (selectedOptions: Record<string, string>) =>
+    findVariantBySelection(product?.variantValues, product?.variantNames, (optionKey) => {
+      // Case-insensitive key lookup
+      const optionValue =
+        selectedOptions[optionKey] ||
+        selectedOptions[optionKey.toLowerCase()] ||
+        selectedOptions[optionKey.charAt(0).toUpperCase() + optionKey.slice(1).toLowerCase()];
+      return optionValue ? processOptionValue(optionKey, optionValue) : null;
     });
-  };
   // Condition + storage options of the cheapest purchasable variant, keyed like
   // handleOptionChange stores them. Null when there's nothing in stock or the
   // product has no condition/storage pickers.

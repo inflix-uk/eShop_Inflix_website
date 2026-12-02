@@ -197,20 +197,23 @@ function findVariantFromSlug(product: any, variantInfo: string) {
   });
   if (byNameFuzzy) return byNameFuzzy;
 
-  // 4. Fallback: Try partial match (all URL parts exist in variant name)
+  // 4. Fallback: partial match - every URL part is a whole part of the variant name
+  // ("Excellent-Black (#000000)-64GB" -> excellent, black, 64gb). Of those, the one with the
+  // fewest extra parts wins, so ".../gold-32gb" finds Gold rather than Rose Gold.
   const urlParts = normalizedUrlSlug.split('-').filter(Boolean);
-  return product.variantValues.find((variant: any) => {
-    if (!variant.name) return false;
-
-    // Normalize variant name (e.g., "Excellent-Black (#000000)-64GB" -> "excellent black 64gb")
-    const normalizedVariantName = variant.name
-      .toLowerCase()
-      .replace(/\s*\(#[0-9a-f]+\)/g, '') // Remove color codes like (#000000)
-      .replace(/[-_]/g, ' '); // Replace dashes and underscores with spaces
-
-    // Check if all URL parts are present in the variant name
-    return urlParts.every(part => normalizedVariantName.includes(part));
-  });
+  let best: any;
+  let fewestExtraParts = Infinity;
+  for (const variant of product.variantValues) {
+    if (!variant?.name) continue;
+    const nameParts = generateSlug(String(variant.name).replace(/\s*\(#[0-9a-f]+\)/gi, '')).split('-').filter(Boolean);
+    if (!urlParts.every((part) => nameParts.includes(part))) continue;
+    const extra = nameParts.length - urlParts.length;
+    if (extra < fewestExtraParts) {
+      best = variant;
+      fewestExtraParts = extra;
+    }
+  }
+  return best;
 }
 
 function parseSchemaInputs(rawSchema: unknown): Record<string, unknown>[] {
