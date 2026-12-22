@@ -8,7 +8,6 @@ import {
 } from "@/app/lib/analyticsEvents";
 import {
   getConsentPreferences,
-  hasMarketingConsent,
 } from "@/app/lib/cookieConsent";
 
 
@@ -28,22 +27,9 @@ export interface Order {
   customerName?: string;
 }
 
-// Trustpilot JavaScript Integration Key
-const TRUSTPILOT_KEY = 'apBDpgcgPa9iX8ag';
-
-// Trustpilot invitation config type
-interface TrustpilotConfig {
-  key: string;
-  recipientEmail: string;
-  recipientName: string;
-  referenceId: string;
-  source: string;
-}
-
 export default function ThankYouPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const hasTracked = useRef(false);
-  const hasTrustpilotInvited = useRef(false);
 
   useEffect(() => {
     // Get order details from localStorage or session
@@ -84,64 +70,6 @@ export default function ThankYouPage() {
       );
     };
     void run();
-  }, [order]);
-
-  // Trustpilot invite transmits email — marketing consent required.
-  useEffect(() => {
-    if (!order?.customerEmail || !order?.orderNumber || hasTrustpilotInvited.current) {
-      return;
-    }
-    if (!hasMarketingConsent()) {
-      return;
-    }
-
-    const SCRIPT_ID = 'trustpilot-invite-script';
-
-    const invokeInvitation = () => {
-      const trustpilot = (window as unknown as {
-        Trustpilot?: { Invoke: (config: TrustpilotConfig) => void };
-      }).Trustpilot;
-
-      if (!trustpilot) {
-        return false;
-      }
-
-      trustpilot.Invoke({
-        key: TRUSTPILOT_KEY,
-        recipientEmail: order.customerEmail || '',
-        recipientName: order.customerName || 'Customer',
-        referenceId: order.orderNumber,
-        source: 'InvitationScript',
-      });
-      hasTrustpilotInvited.current = true;
-      return true;
-    };
-
-    const existingScript = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
-    if (existingScript) {
-      if ((window as unknown as { Trustpilot?: unknown }).Trustpilot) {
-        invokeInvitation();
-      } else {
-        existingScript.addEventListener('load', () => {
-          invokeInvitation();
-        }, { once: true });
-      }
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.id = SCRIPT_ID;
-    script.src = 'https://invitejs.trustpilot.com/tp.min.js';
-    script.async = true;
-    script.onload = () => {
-      if (!invokeInvitation()) {
-        console.warn('Trustpilot invitation API unavailable after script load');
-      }
-    };
-    script.onerror = () => {
-      console.warn('Trustpilot invitation script could not be loaded (blocked or offline)');
-    };
-    document.head.appendChild(script);
   }, [order]);
 
   // Clean up order data after some time
