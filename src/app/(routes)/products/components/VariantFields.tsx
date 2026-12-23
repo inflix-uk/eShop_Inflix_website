@@ -191,14 +191,13 @@ export default function VariantFields({
     }
 
     // Check if all previous variants in the order are selected
-    for (let i = 0; i < variantIndex; i++) {
-      const previousVariant = existingVariantOrder[i];
-      if (!selectedOptions[previousVariant] || selectedOptions[previousVariant].trim() === "") {
-        return true;
-      }
-    }
-
-    return false;
+    // (selections are keyed by the name as typed in admin, e.g. "Colour"; the order is lowercase)
+    const selectedNames = Object.entries(selectedOptions)
+      .filter(([, value]) => value?.trim())
+      .map(([name]) => name.trim().toLowerCase());
+    return existingVariantOrder
+      .slice(0, variantIndex)
+      .some((name: string) => !selectedNames.includes(name));
   };
 
   // Function to get the message for disabled variants

@@ -1,4 +1,5 @@
 import React from "react";
+import { getStrikePrice, getVariantUnitPrice } from "../services/priceService";
 
 const VariantPrice: React.FC<{
   selectedVariant: { Price: number; salePrice: number };
@@ -7,20 +8,15 @@ const VariantPrice: React.FC<{
     return null;
   }
 
-  // Extract the price and sale price
-  const { Price, salePrice } = selectedVariant;
+  const price = getVariantUnitPrice(selectedVariant);
+  const original = getStrikePrice(selectedVariant, price);
 
-  // Ensure both prices exist and are valid
-  if (!Price || !salePrice) {
-    return (
-      <div className="text-center text-red-500 py-4">
-        Price or Sale Price is missing for this variant
-      </div>
-    );
+  // Not on sale: no discount badge
+  if (price === null || original === null) {
+    return null;
   }
 
-  // Calculate the discount percentage
-  const discountPercentage = Math.round(((Price - salePrice) / Price) * 100);
+  const discountPercentage = Math.round(((original - price) / original) * 100);
 
   return (
     <div className="sm:text-sm text-[10px] bg-black bg-opacity-80 px-3 py-1 text-white rounded-lg flex flex-col items-center justify-center ms-1 text-nowrap font-bold">

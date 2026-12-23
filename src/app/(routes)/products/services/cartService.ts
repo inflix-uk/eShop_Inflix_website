@@ -1,5 +1,6 @@
 import { CartItem, ProductData } from "../../../../../types";
 import { trackAddToCart } from "@/app/lib/analyticsEvents";
+import { toPrice } from "./priceService";
 
 /**
  * Add a product variant to cart
@@ -26,6 +27,10 @@ export const addToCart = (
   if (existingProductIndex !== -1) {
     // Increment the quantity if the product is already in the cart
     cart[existingProductIndex].qty = (cart[existingProductIndex].qty || 1) + 1;
+    // Repair lines saved without a price when a blank sale price was read as NaN
+    if (!toPrice(cart[existingProductIndex].salePrice)) {
+      cart[existingProductIndex].salePrice = updatedPrice;
+    }
   } else {
     // Add the new product to the cart with an initial quantity of 1
     const cartItem: CartItem = {
