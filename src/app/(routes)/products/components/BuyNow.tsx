@@ -1,5 +1,11 @@
 import Link from "next/link";
 import React from "react";
+import {
+  getDefaultPricedVariant,
+  getStrikePrice,
+  getVariantUnitPrice,
+  toPrice,
+} from "../services/priceService";
 
 export default function BuyNow({
   deliveryStartStr,
@@ -57,6 +63,14 @@ export default function BuyNow({
 
     return product?.name;
   };
+  const defaultVariant = selectedVariant ?? getDefaultPricedVariant(product);
+  const hasGroupPrice = typeof groupOverridePrice === "number";
+  const selectedPrice = toPrice(updatedPrice) ?? getVariantUnitPrice(selectedVariant);
+  const selectedStrikePrice = getStrikePrice(selectedVariant, selectedPrice);
+  const defaultPrice = hasGroupPrice
+    ? groupOverridePrice
+    : getVariantUnitPrice(defaultVariant);
+  const defaultStrikePrice = getStrikePrice(defaultVariant, defaultPrice);
   return (
     <>
       <div className="fixed bottom-0 left-0 right-0 z-30 w-full border-t border-gray-300 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
@@ -96,16 +110,18 @@ export default function BuyNow({
             {/* Price and Reviews */}
             <div className="flex flex-row items-center gap-6">
               <div className="flex flex-col items-end">
-                {selectedVariant && selectedVariant.Price != null && !isNaN(Number(selectedVariant.Price)) ? (
+                {selectedVariant && selectedPrice !== null ? (
                   <>
                     <div className="flex flex-row items-center gap-1">
-                      <s>
-                        <p className="text-sm font-light text-gray-900">
-                          £{parseFloat(selectedVariant.Price).toFixed(2)} new
-                        </p>
-                      </s>
+                      {selectedStrikePrice !== null && (
+                        <s>
+                          <p className="text-sm font-light text-gray-900">
+                            £{selectedStrikePrice.toFixed(2)} new
+                          </p>
+                        </s>
+                      )}
                       <p className="md:text-xl text-lg font-bold text-gray-900">
-                        £{updatedPrice && !isNaN(updatedPrice) ? updatedPrice.toFixed(2) : parseFloat(selectedVariant.salePrice || selectedVariant.Price).toFixed(2)}
+                        £{selectedPrice.toFixed(2)}
                       </p>
                     </div>
                     {/* Stock Information */}
@@ -143,25 +159,19 @@ export default function BuyNow({
                       <div className="h-8 w-36 animate-pulse rounded bg-gray-100" />
                     ) : (
                       <div className="flex flex-row items-center gap-1">
-                        <s>
-                          <p className="text-sm font-light text-gray-900">
-                            £{product?.variantValues &&
-                            product.variantValues.length > 0 &&
-                            parseFloat(
-                              product?.variantValues[0]?.Price
-                            ).toFixed(2)}{" "}
-                            {typeof groupOverridePrice === "number" ? "was" : "new"}
+                        {defaultStrikePrice !== null && (
+                          <s>
+                            <p className="text-sm font-light text-gray-900">
+                              £{defaultStrikePrice.toFixed(2)}{" "}
+                              {hasGroupPrice ? "was" : "new"}
+                            </p>
+                          </s>
+                        )}
+                        {defaultPrice !== null && (
+                          <p className="md:text-xl sm:text-lg text-md font-bold text-gray-900">
+                            £{defaultPrice.toFixed(2)}
                           </p>
-                        </s>
-                        <p className="md:text-xl sm:text-lg text-md font-bold text-gray-900">
-                          £{typeof groupOverridePrice === "number"
-                            ? groupOverridePrice.toFixed(2)
-                            : product?.variantValues &&
-                              product.variantValues.length > 0 &&
-                              parseFloat(
-                                product?.variantValues[0]?.salePrice
-                              ).toFixed(2)}
-                        </p>
+                        )}
                       </div>
                     )}
                     {/* Stock Information for single products */}

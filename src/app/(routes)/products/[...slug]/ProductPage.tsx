@@ -20,6 +20,7 @@ import ProductSpecs from "@/app/(routes)/products/components/ProductSpecs";
 import ProductSimOptions from "@/app/(routes)/products/components/ProductSimOptions";
 import ProductNotIncluded from "@/app/(routes)/products/components/ProductNotIncluded";
 import BuyNow from "@/app/(routes)/products/components/BuyNow";
+import { getDefaultPricedVariant, getVariantUnitPrice } from "@/app/(routes)/products/services/priceService";
 import ImagePart from "@/app/(routes)/products/components/ImagePart";
 import RecentlyViewed from "@/app/(routes)/products/components/RecentlyViewed";
 import ProductsYouMayLike from "@/app/(routes)/products/components/ProductsYouMayLike";
@@ -1070,15 +1071,11 @@ export default function ProductPage({
   const standardBatteryPrice =
     groupOverridePrice !== null
       ? groupOverridePrice.toFixed(2)
-      : selectedVariant &&
-        selectedVariant.salePrice != null &&
-        !isNaN(Number(selectedVariant.salePrice))
-      ? parseFloat(selectedVariant.salePrice).toFixed(2)
-      : product?.variantValues &&
-        product.variantValues.length > 0 &&
-        product.variantValues[0]?.salePrice != null
-      ? parseFloat(product?.variantValues[0]?.salePrice).toFixed(2)
-      : "0.00";
+      : (
+          getVariantUnitPrice(
+            selectedVariant ?? getDefaultPricedVariant(product)
+          ) ?? 0
+        ).toFixed(2);
 
   const initialBatteryOption = `£${standardBatteryPrice}`;
   const [updatedPrice, setUpdatedPrice] = useState<number>(
@@ -1133,9 +1130,7 @@ export default function ProductPage({
       const standardPrice =
         groupOverridePrice !== null
           ? groupOverridePrice
-          : selectedVariant?.salePrice
-          ? parseFloat(selectedVariant.salePrice)
-          : 0;
+          : getVariantUnitPrice(selectedVariant) ?? 0;
       const newPrice = standardPrice + parseFloat(batteryPrice.toFixed(2));
       setUpdatedPrice(newPrice);
 
