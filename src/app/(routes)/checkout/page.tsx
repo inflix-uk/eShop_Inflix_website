@@ -116,6 +116,8 @@ export default function CheckoutPage() {
     shippingMethods,
     selectedShippingMethod,
     shippingCost,
+    payableTotal,
+    paymentAmountVersion,
     freeShippingThreshold,
     freeShippingEnabled,
 
@@ -1012,7 +1014,8 @@ export default function CheckoutPage() {
                                 ? handleBookingPaymentSuccess
                                 : handlePaymentSuccess
                             }
-                            totalAmount={isBookingOnly && bookingData ? getBookingTotal(bookingData) : discountedPrice}
+                            totalAmount={isBookingOnly && bookingData ? getBookingTotal(bookingData) : payableTotal}
+                            amountVersion={isBookingOnly ? undefined : paymentAmountVersion}
                             isProcessing={isBookingOnly ? bookingSubmitting : isProcessingPayment}
                             onBeforePayment={
                               isBookingOnly

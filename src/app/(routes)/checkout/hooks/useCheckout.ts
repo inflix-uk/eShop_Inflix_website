@@ -73,7 +73,7 @@ export const useCheckout = () => {
   const [selectedShippingMethod, setSelectedShippingMethod] = useState<ShippingMethod | null>(null);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState<number | null>(null);
   const [freeShippingEnabled, setFreeShippingEnabled] = useState<boolean>(false);
-  const [shippingCost, setShippingCost] = useState<number>(0);
+  const [shippingMethodsLoaded, setShippingMethodsLoaded] = useState<boolean>(false);
 
   const [stripePromise, setStripePromise] = useState<any>(null);
   const [clientSecret, setClientSecret] = useState<string>('');
@@ -143,30 +143,34 @@ export const useCheckout = () => {
         }
       } catch (error) {
         console.error('Error fetching shipping methods:', error);
+      } finally {
+        setShippingMethodsLoaded(true);
       }
     };
     fetchShippingMethods();
   }, []);
 
-  // Calculate shipping cost based on selected method and cart total
-  useEffect(() => {
-    if (!selectedShippingMethod) {
-      setShippingCost(0);
-      return;
-    }
+  // Price of a shipping method for this cart. Mirrors the backend's
+  // resolveShipping: free shipping only applies to the cheapest (first) method.
+  const getShippingPrice = useCallback(
+    (method: ShippingMethod): number => {
+      const cheapestMethod = [...shippingMethods].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0];
+      const qualifiesForFreeShipping =
+        freeShippingEnabled &&
+        Number(freeShippingThreshold) > 0 &&
+        totalSalePrice >= Number(freeShippingThreshold);
 
-    // Free shipping only applies to the cheapest method (order: 0)
-    const isCheapestMethod = selectedShippingMethod.order === 0;
-    const qualifiesForFreeShipping = freeShippingEnabled &&
-      freeShippingThreshold !== null &&
-      totalSalePrice >= freeShippingThreshold;
+      return qualifiesForFreeShipping && method._id === cheapestMethod?._id
+        ? 0
+        : Number(method.price) || 0;
+    },
+    [shippingMethods, freeShippingEnabled, freeShippingThreshold, totalSalePrice]
+  );
 
-    if (qualifiesForFreeShipping && isCheapestMethod) {
-      setShippingCost(0);
-    } else {
-      setShippingCost(selectedShippingMethod.price);
-    }
-  }, [selectedShippingMethod, totalSalePrice, freeShippingEnabled, freeShippingThreshold]);
+  const shippingCost = selectedShippingMethod ? getShippingPrice(selectedShippingMethod) : 0;
+
+  // What the customer pays: products after discount, plus delivery.
+  const payableTotal = Math.round((discountedPrice + shippingCost) * 100) / 100;
 
   // Handle shipping method selection
   const handleShippingMethodChange = useCallback((method: ShippingMethod) => {
@@ -175,14 +179,100 @@ export const useCheckout = () => {
 
   // Shipping rates for the wallet (Apple Pay / Google Pay). Without these
   // Google Pay errors out with OR_BIBED_06 before Stripe's onConfirm fires.
+  // The wallet preselects the first rate, so the customer's choice goes first.
   const expressShippingRates = useMemo(
-    () => shippingMethods.map((m) => ({
-      id: m._id,
-      displayName: m.name,
-      amount: Math.round((m.price || 0) * 100),
-      deliveryEstimate: m.estimatedDays || undefined,
-    })),
-    [shippingMethods]
+    () => [...shippingMethods]
+      .sort((a, b) =>
+        Number(b._id === selectedShippingMethod?._id) - Number(a._id === selectedShippingMethod?._id)
+      )
+      .map((m) => ({
+        id: m._id,
+        displayName: m.name,
+        amount: Math.round(getShippingPrice(m) * 100),
+        deliveryEstimate: m.estimatedDays || undefined,
+      })),
+    [shippingMethods, selectedShippingMethod, getShippingPrice]
+  );
+
+  // Bumped whenever the PaymentIntent amount changes on the server, so the
+  // Stripe elements can reload it.
+  const [paymentAmountVersion, setPaymentAmountVersion] = useState<number>(0);
+  const lastAmountSyncRef = useRef<{ key: string; finalTotal: number } | null>(null);
+  const amountSyncQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Set the PaymentIntent amount to cart - coupon + delivery and return the
+  // total Stripe will charge. Calls run one at a time, so a slow older request
+  // can never overwrite a newer amount.
+  const syncPaymentAmount = useCallback(
+    (method: ShippingMethod | null, { force = false } = {}): Promise<number> => {
+      const run = async (): Promise<number> => {
+        const storedPaymentIntentId = localStorage.getItem('paymentIntentId');
+        if (!storedPaymentIntentId) {
+          throw new Error('Payment session missing. Please refresh the page and try again.');
+        }
+
+        const cartData = JSON.parse(localStorage.getItem('cart') || '[]');
+        const storedCoupon = JSON.parse(localStorage.getItem('appliedcoupon') || 'null');
+        const key = JSON.stringify([
+          storedPaymentIntentId,
+          cartData.map((item: ProductItem) => [item._id, item.qty, item.salePrice]),
+          storedCoupon?.code || null,
+          method?._id || null,
+        ]);
+        const lastSync = lastAmountSyncRef.current;
+        if (!force && lastSync?.key === key) return lastSync.finalTotal;
+
+        const response = await api.updatePaymentIntentAmount({
+          paymentIntentId: storedPaymentIntentId,
+          // The backend only accepts the email the PaymentIntent was tagged with.
+          email: localStorage.getItem('paymentIntentEmail') || getPaymentIntentAccessEmail(),
+          cartproducts: cartData,
+          coupondata: storedCoupon,
+          shippingMethod: method ? {
+            name: method.name,
+            price: getShippingPrice(method),
+            estimatedDays: method.estimatedDays,
+            methodId: method._id,
+          } : null,
+        });
+
+        lastAmountSyncRef.current = { key, finalTotal: response.finalTotal };
+        if (lastSync?.key !== key) setPaymentAmountVersion((version) => version + 1);
+        return response.finalTotal;
+      };
+
+      const result = amountSyncQueueRef.current.then(run, run);
+      amountSyncQueueRef.current = result.catch(() => undefined);
+      return result;
+    },
+    [getPaymentIntentAccessEmail, getShippingPrice]
+  );
+
+  // Last check before taking money: Stripe must be set to charge exactly the
+  // total on screen. Returns an error message, or null when it is safe to pay.
+  const confirmPaymentAmount = useCallback(
+    async (method: ShippingMethod | null): Promise<string | null> => {
+      const expectedTotal = discountedPrice + (method ? getShippingPrice(method) : 0);
+      try {
+        const finalTotal = await syncPaymentAmount(method, { force: true });
+        // Allow a penny for percentage-coupon rounding.
+        if (Math.abs(finalTotal - expectedTotal) < 0.015) return null;
+        logCheckoutEvent({
+          event: 'frontend.amount_check.mismatch',
+          paymentIntentId: localStorage.getItem('paymentIntentId'),
+          data: { expectedTotal, finalTotal },
+        });
+        return 'Your order total has changed. Please refresh the page and try again.';
+      } catch (error: any) {
+        logCheckoutEvent({
+          event: 'frontend.amount_check.failed',
+          paymentIntentId: localStorage.getItem('paymentIntentId'),
+          data: { expectedTotal, message: error?.message },
+        });
+        return error?.message || 'We could not confirm your order total. Please try again.';
+      }
+    },
+    [discountedPrice, getShippingPrice, syncPaymentAmount]
   );
 
   // When user picks a shipping rate inside the wallet UI, sync the
@@ -198,114 +288,36 @@ export const useCheckout = () => {
         return { success: false };
       }
 
-      setSelectedShippingMethod(method);
-
-      const storedPaymentIntentId = localStorage.getItem('paymentIntentId');
-      if (!storedPaymentIntentId) {
-        logCheckoutEvent({ event: 'frontend.wallet.rate_change.no_payment_intent', data: { rateId } });
-        return { success: false };
-      }
-
-      const cartData = JSON.parse(localStorage.getItem('cart') || '[]');
-      const storedCoupon = JSON.parse(localStorage.getItem('appliedcoupon') || 'null');
-
       try {
-        const response = await api.updatePaymentIntentAmount({
-          paymentIntentId: storedPaymentIntentId,
-          email: getPaymentIntentAccessEmail(),
-          cartproducts: cartData,
-          coupondata: storedCoupon,
-          shippingMethod: {
-            name: method.name,
-            price: method.price,
-            estimatedDays: method.estimatedDays,
-            methodId: method._id,
-          },
-        });
-        if (response.clientSecret && response.clientSecret !== clientSecret) {
-          setClientSecret(response.clientSecret);
-          localStorage.setItem('clientSecret', response.clientSecret);
-        }
+        const finalTotal = await syncPaymentAmount(method);
+        setSelectedShippingMethod(method);
         logCheckoutEvent({
           event: 'frontend.wallet.rate_change.updated',
-          paymentIntentId: storedPaymentIntentId,
-          data: { rateId, finalTotal: response.finalTotal },
+          paymentIntentId: localStorage.getItem('paymentIntentId'),
+          data: { rateId, finalTotal },
         });
         return { success: true };
       } catch (error: any) {
         logCheckoutEvent({
           event: 'frontend.wallet.rate_change.threw',
-          paymentIntentId: storedPaymentIntentId,
+          paymentIntentId: localStorage.getItem('paymentIntentId'),
           data: { rateId, message: error?.message },
         });
         return { success: false };
       }
     },
-    [shippingMethods, clientSecret, getPaymentIntentAccessEmail]
+    [shippingMethods, syncPaymentAmount]
   );
 
-  // Update PaymentIntent amount when shipping method changes
-  // This ensures Stripe shows the correct total including shipping
-  const shippingUpdateRef = useRef<boolean>(false);
+  // Keep the PaymentIntent amount in step with the cart, coupon and delivery.
+  // Failures are only logged here: confirmPaymentAmount re-checks before payment.
   useEffect(() => {
-    // Skip on initial render - only update when shipping actually changes
-    if (!shippingUpdateRef.current) {
-      shippingUpdateRef.current = true;
-      return;
-    }
+    if (!paymentIntentId || !shippingMethodsLoaded || products.length === 0) return;
 
-    const updatePaymentAmount = async () => {
-      // Only update if we have a valid PaymentIntent
-      const storedPaymentIntentId = paymentIntentId || localStorage.getItem('paymentIntentId');
-      if (!storedPaymentIntentId) {
-        console.log('⏭️ No PaymentIntent yet, skipping shipping amount update');
-        return;
-      }
-
-      // Get cart and coupon data
-      const cartData = JSON.parse(localStorage.getItem('cart') || '[]');
-      if (cartData.length === 0) {
-        console.log('⏭️ Empty cart, skipping shipping amount update');
-        return;
-      }
-
-      const storedCoupon = JSON.parse(localStorage.getItem('appliedcoupon') || 'null');
-
-      // Build shipping method data
-      const shippingMethodData = selectedShippingMethod ? {
-        name: selectedShippingMethod.name,
-        price: shippingCost,
-        estimatedDays: selectedShippingMethod.estimatedDays,
-        methodId: selectedShippingMethod._id,
-      } : null;
-
-      try {
-        console.log('📦 Updating PaymentIntent amount with shipping:', shippingCost);
-        const response = await api.updatePaymentIntentAmount({
-          paymentIntentId: storedPaymentIntentId,
-          email: getPaymentIntentAccessEmail(),
-          cartproducts: cartData,
-          coupondata: storedCoupon,
-          shippingMethod: shippingMethodData,
-        });
-
-        if (response.success) {
-          console.log('✅ PaymentIntent amount updated:', response.amount / 100, 'GBP');
-          // Update client secret if it changed (for Elements re-render)
-          if (response.clientSecret && response.clientSecret !== clientSecret) {
-            setClientSecret(response.clientSecret);
-            localStorage.setItem('clientSecret', response.clientSecret);
-          }
-        }
-      } catch (error) {
-        console.error('❌ Failed to update PaymentIntent amount:', error);
-        // Don't set error state - shipping selection should still work
-        // The final amount will be calculated on order creation
-      }
-    };
-
-    updatePaymentAmount();
-  }, [shippingCost, selectedShippingMethod, paymentIntentId, clientSecret, getPaymentIntentAccessEmail]);
+    syncPaymentAmount(selectedShippingMethod).catch((error) => {
+      console.error('Failed to update PaymentIntent amount:', error);
+    });
+  }, [paymentIntentId, shippingMethodsLoaded, products, appliedCoupon, selectedShippingMethod, syncPaymentAmount]);
 
   // Create PaymentIntent when cart data is available
   useEffect(() => {
@@ -366,6 +378,7 @@ export const useCheckout = () => {
         console.log('🧹 Clearing stale PaymentIntent data...');
         localStorage.removeItem('clientSecret');
         localStorage.removeItem('paymentIntentId');
+        localStorage.removeItem('paymentIntentEmail');
         localStorage.removeItem('paymentIntentCreatedAt');
         localStorage.removeItem('paymentIntentSessionId');
       }
@@ -391,7 +404,10 @@ export const useCheckout = () => {
       // Get user info if available
       const userForOrder = JSON.parse(localStorage.getItem('userForOrder') || '{}');
       const userEmail = auth?.user?.email || userForOrder?.email || '';
-      const userId = auth?.user?._id || userForOrder?._id || '';
+      // 'express_checkout_user' marks an earlier wallet guest, not a real account.
+      const storedUserId = userForOrder?._id === 'express_checkout_user' ? '' : userForOrder?._id;
+      const userId = auth?.user?._id || storedUserId || '';
+      const paymentIntentEmail = userEmail || 'pending@checkout.local';
 
       // Create PaymentIntent for embedded payment form
       // Mark as express checkout so backend doesn't set shipping (allows Apple Pay/Google Pay to work)
@@ -413,7 +429,7 @@ export const useCheckout = () => {
             phoneNumber: '00000000000',
           },
           contactInformation: {
-            email: userEmail || 'pending@checkout.local',
+            email: paymentIntentEmail,
             userId: userId || 'pending'
           },
           orderNumber: '',
@@ -436,6 +452,7 @@ export const useCheckout = () => {
         // Store in localStorage FIRST (so other renders can pick it up)
         localStorage.setItem('clientSecret', paymentIntentData.clientSecret);
         localStorage.setItem('paymentIntentId', paymentIntentData.paymentIntentId);
+        localStorage.setItem('paymentIntentEmail', paymentIntentEmail);
         localStorage.setItem('paymentIntentCreatedAt', Date.now().toString());
         localStorage.setItem('paymentIntentSessionId', sessionId);
         localStorage.removeItem('paymentIntentCreating'); // Release lock
@@ -962,6 +979,7 @@ export const useCheckout = () => {
       localStorage.removeItem('cart');
       localStorage.removeItem('appliedcoupon');
       localStorage.removeItem('paymentIntentId');
+      localStorage.removeItem('paymentIntentEmail');
       localStorage.removeItem('paymentIntentCreatedAt');
       localStorage.removeItem('paymentIntentCreating');
       localStorage.removeItem('cart-old');
@@ -980,6 +998,7 @@ export const useCheckout = () => {
       localStorage.removeItem('clientSecret');
       localStorage.removeItem('cart');
       localStorage.removeItem('paymentIntentId');
+      localStorage.removeItem('paymentIntentEmail');
       localStorage.removeItem('paymentIntentCreatedAt');
       localStorage.removeItem('paymentIntentCreating');
       router.push('/checkout/thank-you');
@@ -1157,6 +1176,13 @@ export const useCheckout = () => {
         return { success: false, error: 'Invalid contact information. Please log in or register.' };
       }
 
+      const amountError = await confirmPaymentAmount(selectedShippingMethod);
+      if (amountError) {
+        setProgress(100);
+        setIsProcessingPayment(false);
+        return { success: false, error: amountError };
+      }
+
       // Create order with "Failed" status
       const orderData = {
         cart: cartData,
@@ -1237,6 +1263,7 @@ export const useCheckout = () => {
               methodId: selectedShippingMethod._id,
             } : null,
           });
+          localStorage.setItem('paymentIntentEmail', validContactInfo.email);
           console.log('✅ PaymentIntent metadata updated with order number and customer details');
         } catch (error) {
           console.error('⚠️ Failed to update PaymentIntent metadata:', error);
@@ -1256,7 +1283,7 @@ export const useCheckout = () => {
       setIsProcessingPayment(false);
       return { success: false, error: error.message || 'Validation failed. Please try again.' };
     }
-  }, [isChecked, shippingInformation, contactInfo, userState, appliedCoupon, orderService, email, password, confirmPassword, authService, auth, dispatch, selectedShippingMethod, shippingCost]);
+  }, [isChecked, shippingInformation, contactInfo, userState, appliedCoupon, orderService, email, password, confirmPassword, authService, auth, dispatch, selectedShippingMethod, shippingCost, confirmPaymentAmount]);
 
   // Create order + patch PaymentIntent metadata BEFORE stripe.confirmPayment
   // for wallet payments. Without this, Stripe's payment_intent.succeeded event
@@ -1353,6 +1380,13 @@ export const useCheckout = () => {
               }
             : null;
 
+        const amountError = await confirmPaymentAmount(matchedWalletMethod || selectedShippingMethod);
+        if (amountError) {
+          setProgress(100);
+          setIsProcessingPayment(false);
+          return { success: false, error: amountError };
+        }
+
         const orderResponse = await orderService.createOrder({
           cart: cartData,
           shippingInformation: shippingInfoFromWallet,
@@ -1430,6 +1464,7 @@ export const useCheckout = () => {
             },
             shippingMethod: shippingMethodForOrder,
           });
+          localStorage.setItem('paymentIntentEmail', payerEmail);
           logCheckoutEvent({
             event: 'frontend.wallet.metadata_patch.success',
             paymentIntentId: storedPaymentIntentId,
@@ -1468,7 +1503,7 @@ export const useCheckout = () => {
         return { success: false, error: error.message || 'Failed to prepare order. Please try again.' };
       }
     },
-    [appliedCoupon, orderService, selectedShippingMethod, shippingCost, shippingMethods]
+    [appliedCoupon, orderService, selectedShippingMethod, shippingCost, shippingMethods, confirmPaymentAmount]
   );
 
   const handleRegisterAndPlaceOrder = async () => {
@@ -1534,6 +1569,8 @@ export const useCheckout = () => {
     shippingMethods,
     selectedShippingMethod,
     shippingCost,
+    payableTotal,
+    paymentAmountVersion,
     freeShippingThreshold,
     freeShippingEnabled,
 

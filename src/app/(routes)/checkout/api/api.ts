@@ -433,7 +433,7 @@ export class CheckoutApi {
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       console.error('❌ Failed to update PaymentIntent amount:', response.status, errorData);
-      throw new Error(errorData.error || `Failed to update payment amount: ${response.statusText}`);
+      throw new Error(errorData.error || errorData.message || `Failed to update payment amount: ${response.statusText}`);
     }
 
     const result = await response.json();
