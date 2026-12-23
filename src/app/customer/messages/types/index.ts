@@ -1,3 +1,5 @@
+import type { OrderDelivery } from '@/app/lib/orderTotals';
+
 /**
  * TypeScript Interfaces for Customer Messages
  */
@@ -98,6 +100,7 @@ export interface OrderID {
   status: string;
   isdeleted: boolean;
   totalOrderValue: number;
+  shippingMethod?: OrderDelivery | null;
   createdAt: string;
   updatedAt: string;
   __v: number;
@@ -175,6 +178,7 @@ export interface UserOrder {
   status: string;
   isdeleted?: boolean;
   totalOrderValue: number;
+  shippingMethod?: OrderDelivery | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -187,6 +191,7 @@ export interface UserReturnOrder {
     orderNumber: string;
     cart: OrderItem[];
     totalOrderValue: number;
+    shippingMethod?: OrderDelivery | null;
   } | null;
   status: string;
   reason: string;

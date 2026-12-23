@@ -74,6 +74,9 @@ export const useCheckout = () => {
   const [freeShippingThreshold, setFreeShippingThreshold] = useState<number | null>(null);
   const [freeShippingEnabled, setFreeShippingEnabled] = useState<boolean>(false);
   const [shippingMethodsLoaded, setShippingMethodsLoaded] = useState<boolean>(false);
+  // True only once the store's delivery options were really fetched, so a failed
+  // request is never mistaken for "this store charges no delivery".
+  const [shippingMethodsConfirmed, setShippingMethodsConfirmed] = useState<boolean>(false);
 
   const [stripePromise, setStripePromise] = useState<any>(null);
   const [clientSecret, setClientSecret] = useState<string>('');
@@ -134,6 +137,7 @@ export const useCheckout = () => {
     const fetchShippingMethods = async () => {
       try {
         const response = await getActiveShippingMethods();
+        if (response.success) setShippingMethodsConfirmed(true);
         if (response.success && response.data.methods.length > 0) {
           setShippingMethods(response.data.methods);
           setFreeShippingThreshold(response.data.freeShippingThreshold);
@@ -252,6 +256,15 @@ export const useCheckout = () => {
   // total on screen. Returns an error message, or null when it is safe to pay.
   const confirmPaymentAmount = useCallback(
     async (method: ShippingMethod | null): Promise<string | null> => {
+      if (!method && (!shippingMethodsConfirmed || shippingMethods.length > 0)) {
+        logCheckoutEvent({
+          event: 'frontend.amount_check.no_delivery_method',
+          paymentIntentId: localStorage.getItem('paymentIntentId'),
+          data: { shippingMethodsConfirmed, available: shippingMethods.length },
+        });
+        return 'We could not load the delivery options. Please refresh the page and try again.';
+      }
+
       const expectedTotal = discountedPrice + (method ? getShippingPrice(method) : 0);
       try {
         const finalTotal = await syncPaymentAmount(method, { force: true });
@@ -272,7 +285,7 @@ export const useCheckout = () => {
         return error?.message || 'We could not confirm your order total. Please try again.';
       }
     },
-    [discountedPrice, getShippingPrice, syncPaymentAmount]
+    [discountedPrice, getShippingPrice, syncPaymentAmount, shippingMethods, shippingMethodsConfirmed]
   );
 
   // When user picks a shipping rate inside the wallet UI, sync the

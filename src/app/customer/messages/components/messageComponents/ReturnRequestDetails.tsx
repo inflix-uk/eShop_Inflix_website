@@ -1,3 +1,4 @@
+import { addDelivery } from '@/app/lib/orderTotals';
 import type { FC } from 'react';
 import Image from 'next/image';
 import type { RequestOrder } from '../../types';
@@ -52,7 +53,7 @@ const ReturnRequestDetails: FC<ReturnRequestDetailsProps> = ({
         </p>
         <p className="text-sm text-gray-600 w-full md:w-1/2 flex flex-col">
           <strong>Order Total:</strong> £
-          {requestOrder?.orderId?.totalOrderValue?.toFixed(2)}
+          {addDelivery(requestOrder?.orderId?.totalOrderValue, requestOrder?.orderId).toFixed(2)}
         </p>
       </div>
 
