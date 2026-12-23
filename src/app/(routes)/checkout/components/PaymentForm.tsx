@@ -20,6 +20,8 @@ interface ExpressShippingRate {
 interface PaymentFormProps {
   onPaymentSuccess: (paymentIntent: any) => void;
   totalAmount: number;
+  /** Changes whenever the PaymentIntent amount was updated on the server. */
+  amountVersion?: number;
   isProcessing?: boolean;
   onBeforePayment?: () => Promise<{ success: boolean; error?: string }>;
   onBeforeExpressPayment?: (expressCheckoutData: any) => Promise<{ success: boolean; error?: string }>;
@@ -31,6 +33,7 @@ interface PaymentFormProps {
 const PaymentForm: React.FC<PaymentFormProps> = ({
   onPaymentSuccess,
   totalAmount,
+  amountVersion,
   isProcessing: externalProcessing = false,
   onBeforePayment,
   onBeforeExpressPayment,
@@ -47,6 +50,18 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
   const [expressCheckoutReady, setExpressCheckoutReady] = useState<boolean>(false);
   const [_paymentElementReady, setPaymentElementReady] = useState<boolean>(false);
   const [elementLoadError, setElementLoadError] = useState<string | null>(null);
+
+  // Stripe caches the amount it loaded with. Reload it after a server-side
+  // change so Google Pay, Apple Pay and Link show the same total as the page.
+  useEffect(() => {
+    if (!elements || !amountVersion) return;
+    elements
+      .fetchUpdates()
+      .then(({ error }) => {
+        if (error) console.error('Failed to refresh Stripe amount:', error.message);
+      })
+      .catch((error) => console.error('Failed to refresh Stripe amount:', error));
+  }, [elements, amountVersion]);
 
   // Handle card payment form submission
   const handleSubmit = useCallback(
@@ -177,6 +192,12 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
             event.reject();
             return;
           }
+          // The wallet reads its total from Elements, so refresh it first.
+          const { error } = (await elements?.fetchUpdates()) || {};
+          if (error) {
+            event.reject();
+            return;
+          }
         }
         event.resolve();
       } catch (err: any) {
@@ -187,7 +208,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
         event.reject();
       }
     },
-    [onExpressShippingRateChange]
+    [elements, onExpressShippingRateChange]
   );
 
   // User changed address inside the wallet — re-offer the same rates.
