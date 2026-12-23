@@ -1005,6 +1005,9 @@ export const useCheckout = () => {
     }
   }, [currentOrderNumber, auth.user, router, orderService, paymentIntentId, setCurrentOrderNumber, selectedShippingMethod, shippingCost, shippingInformation]);
 
+  // Unlock the pay button after a declined or failed payment
+  const handlePaymentFailed = useCallback(() => setIsProcessingPayment(false), []);
+
   // Reset payment state (e.g., if user wants to go back and modify order)
   const resetPaymentState = useCallback(() => {
     setIsPaymentReady(false);
@@ -1602,6 +1605,7 @@ export const useCheckout = () => {
 
     // Embedded payment handlers
     handlePaymentSuccess,
+    handlePaymentFailed,
     resetPaymentState,
     validateAndCreateOrder,
     validateAndCreateOrderFromWallet,

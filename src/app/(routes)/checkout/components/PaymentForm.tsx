@@ -19,6 +19,8 @@ interface ExpressShippingRate {
 
 interface PaymentFormProps {
   onPaymentSuccess: (paymentIntent: any) => void;
+  /** The payment was declined or failed, so the customer can try again. */
+  onPaymentFailed?: () => void;
   totalAmount: number;
   /** Changes whenever the PaymentIntent amount was updated on the server. */
   amountVersion?: number;
@@ -32,6 +34,7 @@ interface PaymentFormProps {
 
 const PaymentForm: React.FC<PaymentFormProps> = ({
   onPaymentSuccess,
+  onPaymentFailed,
   totalAmount,
   amountVersion,
   isProcessing: externalProcessing = false,
@@ -127,6 +130,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
             setMessage("An unexpected error occurred. Please try again.");
           }
           setIsProcessing(false);
+          onPaymentFailed?.();
         } else if (paymentIntent && paymentIntent.status === 'succeeded') {
           // Payment succeeded without redirect
           console.log('Payment successful:', paymentIntent.id);
@@ -143,9 +147,10 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
         console.error('Payment error:', err);
         setMessage(err.message || "Payment failed. Please try again.");
         setIsProcessing(false);
+        onPaymentFailed?.();
       }
     },
-    [stripe, elements, onBeforePayment, onPaymentSuccess]
+    [stripe, elements, onBeforePayment, onPaymentSuccess, onPaymentFailed]
   );
 
   // Handle Express Checkout click — request user info AND provide shipping rates.
@@ -336,6 +341,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
         if (error) {
           setMessage(error.message || "Payment failed. Please try again.");
           setIsProcessing(false);
+          onPaymentFailed?.();
         } else if (paymentIntent && paymentIntent.status === 'succeeded') {
           setMessage("Payment successful!");
           onPaymentSuccess({
@@ -347,9 +353,10 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
         console.error('Express checkout error:', err);
         setMessage(err.message || "Payment failed. Please try again.");
         setIsProcessing(false);
+        onPaymentFailed?.();
       }
     },
-    [stripe, elements, onBeforeExpressPayment, onPaymentSuccess]
+    [stripe, elements, onBeforeExpressPayment, onPaymentSuccess, onPaymentFailed]
   );
 
   // Listen for PaymentElement changes

@@ -140,6 +140,7 @@ export default function CheckoutPage() {
 
     // Embedded payment handlers
     handlePaymentSuccess,
+    handlePaymentFailed,
     resetPaymentState,
     validateAndCreateOrder,
     validateAndCreateOrderFromWallet,
@@ -1014,6 +1015,7 @@ export default function CheckoutPage() {
                                 ? handleBookingPaymentSuccess
                                 : handlePaymentSuccess
                             }
+                            onPaymentFailed={isBookingOnly ? undefined : handlePaymentFailed}
                             totalAmount={isBookingOnly && bookingData ? getBookingTotal(bookingData) : payableTotal}
                             amountVersion={isBookingOnly ? undefined : paymentAmountVersion}
                             isProcessing={isBookingOnly ? bookingSubmitting : isProcessingPayment}
