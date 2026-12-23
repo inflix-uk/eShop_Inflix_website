@@ -200,6 +200,21 @@ export default function VariantFields({
       .some((name: string) => !selectedNames.includes(name));
   };
 
+  // Variants behind an option, given what is picked in the pickers above it. Pickers
+  // below are ignored: a colour is in stock when any of its sizes is, and the size
+  // picker then shows which ones.
+  const getOptionVariants = (variantName: string, optionName: string): any[] => {
+    const pickerNames: string[] = (product?.variantNames || []).map((v: any) =>
+      String(v?.name || "").trim()
+    );
+    const picksAbove = pickerNames
+      .slice(0, Math.max(0, pickerNames.indexOf(variantName)))
+      .map((name) => getSelectedOptionValue(selectedOptions, name));
+    return (product?.variantValues || []).filter((v: { name: string }) =>
+      hasOptions(v.name, [optionName, ...picksAbove])
+    );
+  };
+
   // Function to get the message for disabled variants
   const getDisabledMessage = (variantName: string) => {
     const variantNameLower = variantName.toLowerCase();
@@ -415,48 +430,13 @@ export default function VariantFields({
               // const selectedOptionValue = selectedOptions[variantName];
               // const isChecked = selectedOptionValue === optionName;
 
-              // Determine if the option is sold out
-              let isOptionSoldOut = false;
-              // Variants behind this option; the "Sold Out" tag needs all of them at quantity 0.
-              let optionVariants: any[] = [];
               const isVariantDisabledState = isVariantDisabled(variantName);
-
-              // Only check sold out status if the variant is enabled (not disabled)
-              if (!isVariantDisabledState) {
-                // Get current selections (case-insensitive)
-                const currentStorage = getSelectedOptionValue(selectedOptions, "storage");
-                const currentCondition = getSelectedOptionValue(selectedOptions, "condition");
-
-                // Implement sold out logic using normalized option values
-                if (getVariantKind(variantName) === "color") {
-                  // Check if this specific color option is sold out
-                  const variantCombination = product.variantValues.find(
-                    (v: { name: string }) =>
-                      hasOptions(v.name, [optionName, currentStorage, currentCondition])
-                  );
-
-                  isOptionSoldOut = checkIfSoldOut(variantCombination);
-                  optionVariants = variantCombination ? [variantCombination] : [];
-                } else if (getVariantKind(variantName) === "storage") {
-                  // Check if all color options are sold out for this storage and condition
-                  optionVariants = product.variantValues.filter(
-                    (v: { name: string }) => hasOptions(v.name, [optionName, currentCondition])
-                  );
-                  isOptionSoldOut = optionVariants.every((v: any) => checkIfSoldOut(v));
-                } else if (getVariantKind(variantName) === "condition") {
-                  // Check if all color and storage options are sold out for this condition
-                  const withStorage = product.variantValues.filter(
-                    (v: { name: string }) => hasOptions(v.name, [optionName, currentStorage])
-                  );
-                  const anyStorage = product.variantValues.filter((v: { name: string }) =>
-                    hasOptions(v.name, [optionName])
-                  );
-                  isOptionSoldOut =
-                    withStorage.every((v: any) => checkIfSoldOut(v)) &&
-                    anyStorage.every((v: any) => checkIfSoldOut(v));
-                  optionVariants = anyStorage;
-                }
-              }
+              // Stock is only checked once the picker is unlocked
+              const optionVariants = isVariantDisabledState
+                ? []
+                : getOptionVariants(variantName, optionName);
+              const isOptionSoldOut =
+                !isVariantDisabledState && optionVariants.every((v: any) => checkIfSoldOut(v));
 
               // Quantity 0 shows "Sold Out"; a blank quantity is just greyed out.
               const isOptionOutOfStock =
@@ -671,10 +651,16 @@ export default function VariantFields({
                 .map((optionValue: string | { value?: string; slug?: string; name?: string }) => {
                   const optionName = processOptionValue(variantName, optionValue);
                   const imageUrl = getImageForOption(optionName);
+                  const optionVariants = getOptionVariants(variantName, optionName);
+                  const soldOut = optionVariants.every((v: any) => checkIfSoldOut(v));
+                  const outOfStock =
+                    optionVariants.length > 0 && optionVariants.every((v: any) => isOutOfStock(v));
                   return {
                     value: optionName,
                     label: optionLabel(variantName, optionName),
                     image: imageUrl,
+                    isDisabled: soldOut,
+                    stockNote: soldOut ? (outOfStock ? "Out of stock" : "Unavailable") : null,
                   };
                 })}
               formatOptionLabel={(option: any) => (
@@ -689,6 +675,9 @@ export default function VariantFields({
                     </div>
                   )}
                   <span>{option.label}</span>
+                  {option.stockNote && (
+                    <span className="text-xs text-gray-500">{option.stockNote}</span>
+                  )}
                 </div>
               )}
               isDisabled={isVariantDisabled(variantName)}
@@ -732,7 +721,8 @@ export default function VariantFields({
                     ? "color-mix(in srgb, var(--primary) 14%, white)"
                     : "#ffffff",
                   color: state.isSelected ? "#ffffff" : "#111827",
-                  cursor: "pointer",
+                  opacity: state.isDisabled ? 0.6 : 1,
+                  cursor: state.isDisabled ? "not-allowed" : "pointer",
                   padding: "8px 12px",
                   "&:active": {
                     backgroundColor: "var(--primary)",
