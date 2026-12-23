@@ -1,3 +1,4 @@
+import { addDelivery } from '@/app/lib/orderTotals';
 import type { FC } from 'react';
 import type { RequestOrder } from '../types';
 import { STATUS_COLORS, formatDateUK, formatTimeUK, calculateTotalItems } from '../utils';
@@ -124,7 +125,7 @@ const ReturnHeader: FC<ReturnHeaderProps> = ({ order }) => {
               Order Total
             </p>
             <p className="text-lg font-semibold text-green-600">
-              £{(order?.orderId?.totalOrderValue ?? 0).toFixed(2)}
+              £{addDelivery(order?.orderId?.totalOrderValue, order?.orderId).toFixed(2)}
             </p>
           </div>
         </div>

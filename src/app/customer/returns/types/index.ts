@@ -1,3 +1,5 @@
+import type { OrderDelivery } from '@/app/lib/orderTotals';
+
 // Returns Module Types
 
 export interface Address {
@@ -89,6 +91,7 @@ export interface OrderID {
   status: string;
   isdeleted: boolean;
   totalOrderValue: number;
+  shippingMethod?: OrderDelivery | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,3 +1,4 @@
+import { addDelivery } from '@/app/lib/orderTotals';
 import type { FC } from 'react';
 import Image from 'next/image';
 import type { UserOrder } from '../../types';
@@ -203,7 +204,7 @@ const OrderSelectionPanel: FC<OrderSelectionPanelProps> = ({
                     {/* Order Total */}
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-900">
-                        Total: £{order.totalOrderValue?.toFixed(2)}
+                        Total: £{addDelivery(order.totalOrderValue, order).toFixed(2)}
                       </span>
                       <span className="text-xs text-green-600 font-medium group-hover:text-green-700">
                         Chat about this order →

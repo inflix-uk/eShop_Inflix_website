@@ -378,15 +378,17 @@ export default function ProductExpressCheckout({
   useEffect(() => {
     getActiveShippingMethods()
       .then((response) => {
+        if (!response.success) throw new Error("Delivery options unavailable");
         setShippingSettings({
-          methods: response.success ? response.data.methods || [] : [],
+          methods: response.data.methods || [],
           freeShippingEnabled: !!response.data?.freeShippingEnabled,
           freeShippingThreshold: response.data?.freeShippingThreshold ?? null,
         });
       })
       .catch((err) => {
+        // Leave the settings empty so the wallet button stays hidden: without
+        // the delivery options the customer would be charged no delivery.
         console.error("Failed to load shipping methods:", err);
-        setShippingSettings({ methods: [], freeShippingEnabled: false, freeShippingThreshold: null });
       });
   }, []);
 

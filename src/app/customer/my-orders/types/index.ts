@@ -1,3 +1,5 @@
+import type { OrderDelivery } from '@/app/lib/orderTotals';
+
 // Order Types for My Orders Module
 
 export interface OrderItemImageRef {
@@ -53,6 +55,7 @@ export interface Order {
   status: OrderStatus;
   coupon?: string[];
   totalOrderValue: number;
+  shippingMethod?: OrderDelivery | null;
   shippingDetails?: ShippingDetails;
   // Return tracking fields
   returnRequestInitiated?: boolean;

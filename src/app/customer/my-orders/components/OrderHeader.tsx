@@ -1,3 +1,4 @@
+import { addDelivery, getDeliveryPrice } from '@/app/lib/orderTotals';
 import type { FC } from 'react';
 import type { Order, OrderCalculations } from '../types';
 
@@ -8,6 +9,7 @@ interface OrderHeaderProps {
 
 const OrderHeader: FC<OrderHeaderProps> = ({ order, calculations }) => {
   const { datePlaced, timePlaced, totalItems, saleAmount } = calculations;
+  const deliveryPrice = getDeliveryPrice(order);
 
   return (
     <div className="p-6 border-b border-gray-100">
@@ -83,18 +85,23 @@ const OrderHeader: FC<OrderHeaderProps> = ({ order, calculations }) => {
               {order.coupon && order.coupon.length > 0 ? (
                 <>
                   <span className="text-sm text-gray-500 line-through">
-                    £{(saleAmount || 0).toFixed(2)}
+                    £{addDelivery(saleAmount, order).toFixed(2)}
                   </span>
                   <span className="text-lg font-bold text-green-600">
-                    £{(order.totalOrderValue || 0).toFixed(2)}
+                    £{addDelivery(order.totalOrderValue, order).toFixed(2)}
                   </span>
                 </>
               ) : (
                 <span className="text-lg font-bold text-gray-900">
-                  £{(saleAmount || 0).toFixed(2)}
+                  £{addDelivery(saleAmount, order).toFixed(2)}
                 </span>
               )}
             </div>
+            {deliveryPrice != null && (
+              <p className="text-xs text-gray-500">
+                {deliveryPrice === 0 ? 'Free delivery' : `Includes £${deliveryPrice.toFixed(2)} delivery`}
+              </p>
+            )}
           </div>
         </div>
 
