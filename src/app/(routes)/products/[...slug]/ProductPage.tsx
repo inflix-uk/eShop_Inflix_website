@@ -132,10 +132,12 @@ export default function ProductPage({
   product: initialProduct,
   initialVariantSlug,
   navbarVariantTestConfig,
+  badges,
 }: {
   product: ProductData;
   initialVariantSlug?: string;
   navbarVariantTestConfig?: NavbarVariantTestConfig | null;
+  badges?: string[];
 }) {
   const auth = useAuth();
   const [rawProduct, setProduct] = useState<ProductData>(initialProduct);
@@ -1232,6 +1234,7 @@ export default function ProductPage({
               data-product-details
             >
               <ProductInfo
+                badges={badges}
                 product={product}
                 totalReviews={totalReviews}
                 averageRating={averageRating}

@@ -7,6 +7,7 @@ import Loading from "@/app/components/Loading";
 import VariantLinksSSR from "@/app/(routes)/products/components/VariantLinksSSR";
 import ProductSEOContent from "@/app/(routes)/products/components/ProductSEOContent";
 import ProductComingSoon from "@/app/(routes)/products/components/ProductComingSoon";
+import { getProductBadgesServer } from "@/app/services/productBadgesService";
 import { getNavbarVariantTestPublicServer } from "@/app/services/navbarVariantTestPublicService";
 import {
   fetchNestedFooterPage,
@@ -428,9 +429,10 @@ export default async function Product({
       notFound();
     }
 
-    const [product, navbarVariantTestConfig] = await Promise.all([
+    const [product, navbarVariantTestConfig, badges] = await Promise.all([
       getProductData(productUrl),
       getNavbarVariantTestPublicServer(),
+      getProductBadgesServer(),
     ]);
 
     if (!product) {
@@ -536,6 +538,7 @@ export default async function Product({
         <ProductPage
           product={product}
           initialVariantSlug={variantSlug}
+          badges={badges}
           navbarVariantTestConfig={navbarVariantTestConfig}
         />
       </Suspense>

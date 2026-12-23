@@ -10,6 +10,7 @@ export default function ProductInfo({
   selectedOptions,
   groupOverridePrice,
   suppressPrice,
+  badges = [],
 }: {
   product: any;
   averageRating: number;
@@ -18,6 +19,7 @@ export default function ProductInfo({
   selectedOptions: any;
   groupOverridePrice?: number | null;
   suppressPrice?: boolean;
+  badges?: string[];
 }) {
   function classNames(
     ...classes: (string | undefined | null | false)[]
@@ -49,16 +51,18 @@ export default function ProductInfo({
 
   return (
     <>
-      <div className="mb-2.5 flex flex-wrap gap-2">
-        {["Free Next day Delivery", "Unlocked"].map((label) => (
-          <span
-            key={label}
-            className="inline-flex items-center rounded-full bg-[#e7f0ea] px-3 py-1 text-xs font-medium text-gray-900"
-          >
-            {label}
-          </span>
-        ))}
-      </div>
+      {badges.length > 0 && (
+        <div className="mb-2.5 flex flex-wrap gap-2">
+          {badges.map((label) => (
+            <span
+              key={label}
+              className="inline-flex items-center rounded-full bg-[#e7f0ea] px-3 py-1 text-xs font-medium text-gray-900"
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="flex items-start justify-between">
         <div>
           {" "}
