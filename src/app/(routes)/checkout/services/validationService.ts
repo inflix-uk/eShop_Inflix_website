@@ -1,15 +1,10 @@
 import { Errors, ShippingInformation } from '../../../../../types';
 import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
+import { isValidName } from '@/app/utils/personName';
 
 export class ValidationService {
   // Email validation regex
   private static readonly EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  // Name validation regex (letters and spaces only)
-  private static readonly NAME_REGEX = /^[a-zA-Z]+(?: [a-zA-Z]+)?$/;
-
-  // City validation regex
-  private static readonly CITY_REGEX = /^[a-zA-Z\s\-]+$/;
 
   // UK postal code regex
   private static readonly UK_POSTAL_CODE_REGEX = /^([A-Z]{1,2}\d{1,2}[A-Z]?\s?\d[A-Z]{2})$/i;
@@ -36,8 +31,8 @@ export class ValidationService {
   }
 
   static validateName(name: string, fieldName: string): string {
-    if (!name || !this.NAME_REGEX.test(name)) {
-      return `Enter a valid ${fieldName} (letters only)`;
+    if (!isValidName(name)) {
+      return `Enter a valid ${fieldName}`;
     }
     return '';
   }
@@ -60,8 +55,8 @@ export class ValidationService {
   }
 
   static validateCity(city: string): string {
-    if (!city || !this.CITY_REGEX.test(city) || city.length < 2) {
-      return 'Enter a valid city name (letters, spaces, and hyphens only)';
+    if (!isValidName(city) || city.length < 2) {
+      return 'Enter a valid city name';
     }
     return '';
   }

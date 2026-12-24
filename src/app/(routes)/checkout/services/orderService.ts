@@ -1,4 +1,5 @@
 import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
+import { isValidName } from '@/app/utils/personName';
 import { ShippingInformation, ContactInfo, Coupon, ProductItem, Errors } from '../../../../../types';
 import { toast } from 'react-toastify';
 import { api, CreateOrderRequest, CreateCheckoutSessionRequest } from '../api';
@@ -153,17 +154,11 @@ export class OrderService {
     }
 
     // Shipping validation
-    if (
-      !shippingInformation.firstName ||
-      !/^[a-zA-Z]+(?: [a-zA-Z]+)?$/.test(shippingInformation.firstName)
-    ) {
+    if (!isValidName(shippingInformation.firstName)) {
       errors.firstName = 'Enter a valid first name';
     }
 
-    if (
-      !shippingInformation.lastName ||
-      !/^[a-zA-Z]+(?: [a-zA-Z]+)?$/.test(shippingInformation.lastName)
-    ) {
+    if (!isValidName(shippingInformation.lastName)) {
       errors.lastName = 'Enter a valid last name';
     }
 

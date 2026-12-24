@@ -19,6 +19,7 @@ import { RootState } from "@/app/lib/store";
 import { useAppDispatch, useAppSelector } from "@/app/lib/hooks";
 import PhoneNumberInput from "@/app/components/common/PhoneNumberInput";
 import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from "@/app/utils/phone";
+import { isValidName } from "@/app/utils/personName";
 
 type RegisterPageClientProps = {
   logoSrc: string | null;
@@ -65,18 +66,17 @@ export default function RegisterPageClient({
     e.preventDefault();
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const nameRegex = /^[a-zA-Z]+(?: [a-zA-Z]+)?$/;
 
     const validationErrors: Record<string, string> = {};
     let valid = true;
 
-    if (!firstName || !nameRegex.test(firstName)) {
-      validationErrors.firstName = "Enter a valid first name (letters only)";
+    if (!isValidName(firstName)) {
+      validationErrors.firstName = "Enter a valid first name";
       valid = false;
     }
 
-    if (!lastName || !nameRegex.test(lastName)) {
-      validationErrors.lastName = "Enter a valid last name (letters only)";
+    if (!isValidName(lastName)) {
+      validationErrors.lastName = "Enter a valid last name";
       valid = false;
     }
 
@@ -105,7 +105,13 @@ export default function RegisterPageClient({
     if (!valid) return;
 
     dispatch(
-      registerUser({ firstName, lastName, email, phoneNumber, password })
+      registerUser({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email,
+        phoneNumber,
+        password,
+      })
     );
   };
 
