@@ -109,6 +109,8 @@ export interface ProductData {
     altText?: string;
     description?: string;
   }[];
+  /** Placed among the pictures by withGalleryVideos(). */
+  Gallery_Videos?: unknown[];
   variantValues: {
     metaImage: {
       filename: string;
