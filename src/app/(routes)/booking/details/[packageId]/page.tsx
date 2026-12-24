@@ -57,7 +57,7 @@ export default function BookingPackageDetailPage() {
   if (loading) {
     return (
       <>
-        <LoadingBar color="#046d38" progress={progress} onLoaderFinished={() => setProgress(0)} />
+        <LoadingBar color="var(--primary)" progress={progress} onLoaderFinished={() => setProgress(0)} />
         <div
           className="fixed inset-0 z-[9998] flex items-center justify-center bg-bodyBg"
           role="status"
@@ -90,7 +90,7 @@ export default function BookingPackageDetailPage() {
 
   return (
     <>
-      <LoadingBar color="#046d38" progress={progress} onLoaderFinished={() => setProgress(0)} />
+      <LoadingBar color="var(--primary)" progress={progress} onLoaderFinished={() => setProgress(0)} />
 
       <main className="bg-bodyBg py-8 sm:py-12 pb-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">

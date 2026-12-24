@@ -891,7 +891,7 @@ export default function CheckoutPage() {
     <>
       <NewsletterModal mode="checkout" />
       <LoadingBar
-        color="#046d38"
+        color="var(--primary)"
         progress={progress}
         onLoaderFinished={() => setProgress(0)}
       />

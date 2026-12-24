@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { getCanonical } from "@/lib/getCanonical";
 import ProductPage from "@/app/(routes)/products/[...slug]/ProductPage";
-import Loading from "@/app/components/Loading";
+import ProductLoading from "./loading";
 import VariantLinksSSR from "@/app/(routes)/products/components/VariantLinksSSR";
 import ProductSEOContent from "@/app/(routes)/products/components/ProductSEOContent";
 import ProductComingSoon from "@/app/(routes)/products/components/ProductComingSoon";
@@ -534,7 +534,8 @@ export default async function Product({
       ))}
 
       <VariantLinksSSR product={product} />
-      <Suspense fallback={<Loading />}>
+      {/* Same loader as loading.tsx, so the two loading stages look like one. */}
+      <Suspense fallback={<ProductLoading />}>
         <ProductPage
           product={product}
           initialVariantSlug={variantSlug}

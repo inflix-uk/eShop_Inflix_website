@@ -149,7 +149,7 @@ export default function SearchPage() {
           <div className="relative">
             {loading && (
               <div className="absolute inset-0 flex items-center justify-center z-10 rounded-md">
-                <ClipLoader color="#36D7B7" loading={loading} size={100} />
+                <ClipLoader color="rgb(var(--primary-rgb))" loading={loading} size={100} />
               </div>
             )}
             {!loading && noProducts && (

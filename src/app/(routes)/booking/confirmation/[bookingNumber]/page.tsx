@@ -90,7 +90,7 @@ function DetailRow({
 function PageLoadingShell({ progress = 0 }: { progress?: number }) {
   return (
     <>
-      <LoadingBar color="#046d38" progress={progress} onLoaderFinished={() => {}} />
+      <LoadingBar color="var(--primary)" progress={progress} onLoaderFinished={() => {}} />
       <div
         className="fixed inset-0 z-[9998] flex items-center justify-center bg-bodyBg"
         role="status"
@@ -295,7 +295,7 @@ function BookingConfirmationContent() {
 
   return (
     <>
-      <LoadingBar color="#046d38" progress={progress} onLoaderFinished={() => setProgress(0)} />
+      <LoadingBar color="var(--primary)" progress={progress} onLoaderFinished={() => setProgress(0)} />
 
       <main className="bg-bodyBg py-8 sm:py-10 px-4 sm:px-6 pb-16">
         <div className="max-w-2xl mx-auto">
