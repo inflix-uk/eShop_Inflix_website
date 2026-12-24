@@ -120,10 +120,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onKeyPress={onKeyPress}
           placeholder="Type your message..."
-          disabled={disabled || isSending}
+          disabled={disabled}
           className="flex-1 px-3.5 py-2.5 text-base sm:text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent transition-all shadow-sm hover:border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
         />
         <button
+          // Keep the cursor in the text box when the button is clicked
+          onMouseDown={(e) => e.preventDefault()}
           onClick={onSend}
           disabled={!canSend || disabled || isSending}
           className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 active:from-green-800 active:to-green-700 text-white px-4 sm:px-5 py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[56px] hover:shadow-lg shadow-sm disabled:hover:shadow-sm touch-manipulation"

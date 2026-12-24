@@ -366,6 +366,7 @@ export const useChatWidget = () => {
 
   // Send a message (with optional files)
   const sendMessage = useCallback(async () => {
+    if (isSending) return;
     if ((!inputValue.trim() && uploadedFiles.length === 0) || !conversationId) return;
 
     const messageText = inputValue.trim();
@@ -398,7 +399,7 @@ export const useChatWidget = () => {
     } finally {
       setIsSending(false);
     }
-  }, [inputValue, conversationId, uploadedFiles]);
+  }, [inputValue, conversationId, uploadedFiles, isSending]);
 
   // Handle key press in input
   const handleKeyPress = useCallback(

@@ -95,6 +95,9 @@ export default function Messages() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedOrderIdRef = useRef<string | null>(null);
+  const latestFetchRef = useRef(0);
+  // Optimistic messages the server has already saved
+  const sentTempIdsRef = useRef(new Set<string>());
 
   /**
    * Scroll to the bottom of the message container
@@ -179,6 +182,11 @@ export default function Messages() {
    */
   const fetchMessages = useCallback(
     async (showLoading = true) => {
+      const requestedOrderId = selectedOrderId || "general";
+      // The customer may have opened another conversation while a message was sending
+      if ((selectedOrderIdRef.current || "general") !== requestedOrderId) return;
+
+      const fetchId = ++latestFetchRef.current;
       try {
         const senderId = auth?.user?._id;
         if (!senderId || !selectedConversationId) {
@@ -191,30 +199,40 @@ export default function Messages() {
 
         const result = await fetchMessagesByConversationService(
           senderId,
-          selectedOrderId || "general"
+          requestedOrderId
         );
+
+        // A newer request will bring fresher messages
+        if (fetchId !== latestFetchRef.current) return;
 
         if (result.success && result.messages) {
           // Sort and map attachments
           let processedMessages = sortMessagesByDate(result.messages);
           processedMessages = mapMessageAttachments(processedMessages);
 
-          // Check if we have new messages to avoid unnecessary re-renders
-          const hasNew = checkHasNewMessages(messages, processedMessages);
+          setMessages((prev) => {
+            // Keep messages that are still being sent
+            const pending = prev.filter(
+              (msg) =>
+                msg._id?.startsWith("temp_") &&
+                !sentTempIdsRef.current.has(msg._id)
+            );
+            const next = [...processedMessages, ...pending];
 
-          if (hasNew || messages.length !== processedMessages.length) {
-            setMessages(processedMessages);
-          }
+            // Avoid unnecessary re-renders
+            const hasNew = checkHasNewMessages(prev, next);
+            return hasNew || prev.length !== next.length ? next : prev;
+          });
         }
       } catch (error) {
         console.error("Error fetching messages:", error);
       } finally {
-        if (showLoading) {
+        if (fetchId === latestFetchRef.current) {
           setIsFetching(false);
         }
       }
     },
-    [auth?.user?._id, selectedConversationId, selectedOrderId, messages]
+    [auth?.user?._id, selectedConversationId, selectedOrderId]
   );
 
   /**
@@ -226,13 +244,14 @@ export default function Messages() {
     );
     if (conversation) {
       setShowOrderSelection(false); // Hide order selection panel
+      setIsConversationListOpen(false); // Close conversation list on mobile after selection
+      if (conversationId === selectedConversationId) return; // Already open
       setSelectedConversationId(conversationId);
       setSelectedOrderId(conversation.orderId || null);
       // Find order details from userOrders if available
       const order = userOrders.find((o) => o._id === conversation.orderId);
       setSelectedOrder(order || null);
       setMessages([]); // Clear messages when switching conversation
-      setIsConversationListOpen(false); // Close conversation list on mobile after selection
     }
   };
 
@@ -285,6 +304,7 @@ export default function Messages() {
    * Send message to backend
    */
   const handleSendMessage = async () => {
+    if (isLoading) return;
     if (!newMessageText.trim() && selectedFiles.length === 0) return;
 
     setIsLoading(true);
@@ -330,10 +350,11 @@ export default function Messages() {
           prev.filter((msg) => msg._id && msg._id !== tempId)
         );
       } else {
-        // Message sent successfully
-        // Keep optimistic message - socket will deliver real message
-        // Socket listener will remove temp messages and add real one
-        await fetchConversations();
+        // Swap the optimistic message for the saved one and update the list,
+        // both in the background so the customer can keep typing and sending
+        sentTempIdsRef.current.add(tempId);
+        fetchMessages(false);
+        fetchConversations();
       }
     } catch (error) {
       console.error("Error in handleSendMessage:", error);
@@ -549,7 +570,8 @@ export default function Messages() {
                 selectedConversationId={selectedConversationId}
                 onSelectConversation={handleConversationSelect}
                 onNewChat={handleNewChat}
-                isLoading={isLoadingConversations}
+                // Only the first load shows a spinner; later refreshes are silent
+                isLoading={isLoadingConversations && conversations.length === 0}
                 onClose={() => setIsConversationListOpen(false)}
               />
             </div>
