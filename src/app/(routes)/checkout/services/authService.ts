@@ -2,6 +2,7 @@ import { Errors, User, ShippingInformation } from '../../../../../types';
 import { toast } from 'react-toastify';
 import { api, RegisterRequest } from '../api';
 import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
+import { isValidName } from '@/app/utils/personName';
 
 export interface LoginResponse {
   success?: boolean;
@@ -84,8 +85,8 @@ export class AuthService {
       } = shippingInformation;
 
       const registerData: RegisterRequest = {
-        firstName,
-        lastName,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         email,
         phoneNumber,
         password,
@@ -164,12 +165,11 @@ export class AuthService {
     }
 
     // Name validation
-    const nameRegex = /^[a-zA-Z]+(?: [a-zA-Z]+)?$/;
-    if (!shippingInformation.firstName || !nameRegex.test(shippingInformation.firstName)) {
-      errors.firstName = 'Enter a valid first name (letters only)';
+    if (!isValidName(shippingInformation.firstName)) {
+      errors.firstName = 'Enter a valid first name';
     }
-    if (!shippingInformation.lastName || !nameRegex.test(shippingInformation.lastName)) {
-      errors.lastName = 'Enter a valid last name (letters only)';
+    if (!isValidName(shippingInformation.lastName)) {
+      errors.lastName = 'Enter a valid last name';
     }
 
     // Phone validation
@@ -183,9 +183,8 @@ export class AuthService {
     }
 
     // City validation
-    const cityRegex = /^[a-zA-Z\s\-]+$/;
-    if (!shippingInformation.city || !cityRegex.test(shippingInformation.city) || shippingInformation.city.length < 2) {
-      errors.city = 'Enter a valid city name (letters, spaces, and hyphens only)';
+    if (!isValidName(shippingInformation.city) || shippingInformation.city.length < 2) {
+      errors.city = 'Enter a valid city name';
     }
 
     // Postal code validation
