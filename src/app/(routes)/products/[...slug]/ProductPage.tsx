@@ -84,6 +84,7 @@ import {
 import { checkStockAvailability } from "@/utils/stockApi";
 import { toast } from "react-toastify";
 import { useAuth } from "@/app/context/Auth";
+import { withGalleryVideos } from "../utils/galleryVideos";
 import type { NavbarVariantTestConfig } from "@/app/services/navbarVariantTestPublicService";
 
 /** Same rules as backend `utils/pricingVariantKey.js` for group/user per-variant pricing. */
@@ -268,6 +269,10 @@ export default function ProductPage({
       return galleryOrThumbnail();
     }
   }, [product, selectedVariant, selectedOptions]);
+  const galleryItems = useMemo(
+    () => withGalleryVideos(images, product?.Gallery_Videos),
+    [images, product?.Gallery_Videos]
+  );
   // if (isLoading) {
   //   return (
   //     <div className="flex items-center justify-center h-screen">
@@ -1214,7 +1219,7 @@ export default function ProductPage({
           <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
             {/* Image gallery */}
             <ImagePart
-              images={images}
+              images={galleryItems}
               product={product}
               selectedVariant={selectedVariant}
               isZoomed={isZoomed}

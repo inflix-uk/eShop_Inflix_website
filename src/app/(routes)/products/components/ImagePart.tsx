@@ -1,10 +1,14 @@
 import { useAuth } from "@/app/context/Auth";
 import Image from "next/image";
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import VariantPrice from "@/app/(routes)/products/components/VariantPrice";
 const Tab = dynamic(() => import("@headlessui/react").then((mod) => mod.Tab));
 import { TabList, TabGroup } from "@headlessui/react";
+import GalleryVideoPlayer from "./GalleryVideoPlayer";
+import GalleryVideoThumbnail from "./GalleryVideoThumbnail";
+import { isGalleryVideo } from "../utils/galleryVideos";
 // const TabList = dynamic(() =>
 //   import("@headlessui/react").then((mod) => mod.TabList)
 // );
@@ -48,6 +52,7 @@ export default function ImagePart({
   // Helper to get image alt text - prefer custom altText, fallback to generated
   const getImageAlt = (image: { altText?: string }, index: number) => {
     if (image?.altText) return image.altText;
+    if (isGalleryVideo(image)) return `${product?.name || "Product"} - video`;
     return `${product?.name || "Product"} - ${selectedVariant?.name || "Image"} ${index + 1}`;
   };
 
@@ -313,7 +318,8 @@ export default function ImagePart({
       </div>
     );
   }
-  // console.log(images);
+  // A shorter picture list can arrive one render before the index is reset.
+  const currentItem = images[currentIndex] ?? images[0];
   return (
     <>
       <TabGroup
@@ -360,21 +366,25 @@ export default function ImagePart({
                       >
                         {() => (
                           <>
-                            <span className="sr-only">{image?.altText || image?.filename}</span>
-                            <span className="absolute inset-0 overflow-hidden rounded-md">
-                              <Image
-                                src={getImageUrl(image)}
-                                alt={getImageAlt(image, index)}
-                                className="object-contain object-center"
-                                fill
-                                sizes="(max-width: 1279px) 80px, 5rem"
-                                placeholder="blur"
-                                blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
-                                priority={index === 0}
-                                quality={75}
-                                loading={index === 0 ? "eager" : "lazy"}
-                              />
-                            </span>
+                            <span className="sr-only">{isGalleryVideo(image) ? getImageAlt(image, index) : image?.altText || image?.filename}</span>
+                            {isGalleryVideo(image) ? (
+                              <GalleryVideoThumbnail video={image} />
+                            ) : (
+                              <span className="absolute inset-0 overflow-hidden rounded-md">
+                                <Image
+                                  src={getImageUrl(image)}
+                                  alt={getImageAlt(image, index)}
+                                  className="object-contain object-center"
+                                  fill
+                                  sizes="(max-width: 1279px) 80px, 5rem"
+                                  placeholder="blur"
+                                  blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+                                  priority={index === 0}
+                                  quality={75}
+                                  loading={index === 0 ? "eager" : "lazy"}
+                                />
+                              </span>
+                            )}
                           </>
                         )}
                       </Tab>
@@ -396,21 +406,25 @@ export default function ImagePart({
                       >
                         {() => (
                           <>
-                            <span className="sr-only">{image?.altText || image?.filename}</span>
-                            <span className="absolute inset-0 overflow-hidden rounded-md">
-                              <Image
-                                src={getImageUrl(image)}
-                                alt={getImageAlt(image, index)}
-                                className="object-contain object-center"
-                                fill
-                                sizes="(min-width: 768px) 5rem, 25vw"
-                                placeholder="blur"
-                                blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
-                                priority={index === 0}
-                                quality={75}
-                                loading={index === 0 ? "eager" : "lazy"}
-                              />
-                            </span>
+                            <span className="sr-only">{isGalleryVideo(image) ? getImageAlt(image, index) : image?.altText || image?.filename}</span>
+                            {isGalleryVideo(image) ? (
+                              <GalleryVideoThumbnail video={image} />
+                            ) : (
+                              <span className="absolute inset-0 overflow-hidden rounded-md">
+                                <Image
+                                  src={getImageUrl(image)}
+                                  alt={getImageAlt(image, index)}
+                                  className="object-contain object-center"
+                                  fill
+                                  sizes="(min-width: 768px) 5rem, 25vw"
+                                  placeholder="blur"
+                                  blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+                                  priority={index === 0}
+                                  quality={75}
+                                  loading={index === 0 ? "eager" : "lazy"}
+                                />
+                              </span>
+                            )}
                             <span
                               className={
                                 currentIndex === index
@@ -432,25 +446,37 @@ export default function ImagePart({
           <div className="absolute top-2 md:-top-5 left-2 md:left-0">
             <VariantPrice selectedVariant={selectedVariant} />
           </div>
-          <div className="w-72 md:w-96 lg:h-[34rem] h-[22rem] relative flex items-center justify-center main-image-slider">
-            <span className="absolute inset-0 overflow-hidden rounded-md">
-              <Image
-                src={getImageUrl(images[currentIndex])}
-                alt={getImageAlt(images[currentIndex], currentIndex)}
-                title={images[currentIndex]?.description || undefined}
-                placeholder="blur"
-                blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
-                className={`lg:h-[32rem] h-full w-full object-contain object-center mt-4 ${
-                  isOutOfStock ? "opacity-60" : ""
-                }`}
-                fill
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                priority
-                fetchPriority="high"
-                quality={85}
-                loading="eager"
-              />
-            </span>
+          <div className="w-72 max-w-[calc(100vw-5.5rem)] md:w-96 lg:h-[34rem] h-[22rem] relative flex items-center justify-center main-image-slider">
+            {isGalleryVideo(currentItem) ? (
+              // Taken out while zoomed, so the same video never plays twice.
+              !isZoomed && (
+                <GalleryVideoPlayer
+                  key={currentItem.url}
+                  video={currentItem}
+                  label={getImageAlt(currentItem, currentIndex)}
+                  dimmed={isOutOfStock}
+                />
+              )
+            ) : (
+              <span className="absolute inset-0 overflow-hidden rounded-md">
+                <Image
+                  src={getImageUrl(currentItem)}
+                  alt={getImageAlt(currentItem, currentIndex)}
+                  title={currentItem?.description || undefined}
+                  placeholder="blur"
+                  blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+                  className={`lg:h-[32rem] h-full w-full object-contain object-center mt-4 ${
+                    isOutOfStock ? "opacity-60" : ""
+                  }`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  priority
+                  fetchPriority="high"
+                  quality={85}
+                  loading="eager"
+                />
+              </span>
+            )}
 
             {/* Out of Stock Overlay */}
             {isOutOfStock && (
@@ -559,20 +585,29 @@ export default function ImagePart({
             </button>
           </div>
 
-          {/* Full-screen Zoom Modal */}
-          {isZoomed && (
+          {/* Full-screen Zoom Modal. In <body>, because the sticky gallery sits below the
+              site header, which would cover the close button. */}
+          {isZoomed && createPortal(
             <div className="fixed inset-0 z-[100] flex items-center justify-center bg-white top-[90px]">
               <span className="absolute inset-0 z-[100]">
-                <Image
-                  src={currentImage}
-                  alt={getImageAlt(images[currentIndex], currentIndex)}
-                  title={images[currentIndex]?.description || undefined}
-                  className="object-contain Zoomed"
-                  fill
-                  sizes="100vw"
-                  quality={90}
-                  priority
-                />
+                {isGalleryVideo(currentItem) ? (
+                  <GalleryVideoPlayer
+                    key={currentItem.url}
+                    video={currentItem}
+                    label={getImageAlt(currentItem, currentIndex)}
+                  />
+                ) : (
+                  <Image
+                    src={currentImage}
+                    alt={getImageAlt(currentItem, currentIndex)}
+                    title={currentItem?.description || undefined}
+                    className="object-contain Zoomed"
+                    fill
+                    sizes="100vw"
+                    quality={90}
+                    priority
+                  />
+                )}
               </span>
 
               {/* Previous Button */}
@@ -636,7 +671,8 @@ export default function ImagePart({
                   />
                 </svg>
               </button>
-            </div>
+            </div>,
+            document.body
           )}
         </div>
       </TabGroup>
