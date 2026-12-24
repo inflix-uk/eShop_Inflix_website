@@ -1,4 +1,5 @@
 import { Errors, ShippingInformation } from '../../../../../types';
+import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
 
 export class ValidationService {
   // Email validation regex
@@ -6,9 +7,6 @@ export class ValidationService {
 
   // Name validation regex (letters and spaces only)
   private static readonly NAME_REGEX = /^[a-zA-Z]+(?: [a-zA-Z]+)?$/;
-
-  // UK phone number regex
-  private static readonly UK_PHONE_REGEX = /^(?:0|\+?44)(?:\d\s?){9,10}$/;
 
   // City validation regex
   private static readonly CITY_REGEX = /^[a-zA-Z\s\-]+$/;
@@ -48,8 +46,8 @@ export class ValidationService {
     if (!phoneNumber) {
       return 'Phone number is required';
     }
-    if (!this.UK_PHONE_REGEX.test(phoneNumber)) {
-      return 'Enter a valid UK phone number (e.g., 07123456789 or +447123456789)';
+    if (!isValidPhoneNumber(phoneNumber)) {
+      return INVALID_PHONE_MESSAGE;
     }
     return '';
   }

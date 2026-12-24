@@ -1,6 +1,7 @@
 import { Errors, User, ShippingInformation } from '../../../../../types';
 import { toast } from 'react-toastify';
 import { api, RegisterRequest } from '../api';
+import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
 
 export interface LoginResponse {
   success?: boolean;
@@ -172,9 +173,8 @@ export class AuthService {
     }
 
     // Phone validation
-    const phoneRegex = /^(?:0|\+?44)(?:\d\s?){9,10}$/;
-    if (!shippingInformation.phoneNumber || !phoneRegex.test(shippingInformation.phoneNumber)) {
-      errors.phoneNumber = 'Enter a valid UK phone number';
+    if (!isValidPhoneNumber(shippingInformation.phoneNumber)) {
+      errors.phoneNumber = INVALID_PHONE_MESSAGE;
     }
 
     // Address validation

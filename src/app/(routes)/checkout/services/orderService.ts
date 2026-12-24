@@ -1,3 +1,4 @@
+import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from '@/app/utils/phone';
 import { ShippingInformation, ContactInfo, Coupon, ProductItem, Errors } from '../../../../../types';
 import { toast } from 'react-toastify';
 import { api, CreateOrderRequest, CreateCheckoutSessionRequest } from '../api';
@@ -166,11 +167,8 @@ export class OrderService {
       errors.lastName = 'Enter a valid last name';
     }
 
-    if (
-      !shippingInformation.phoneNumber ||
-      !/^(?:0|\+?44)(?:\d\s?){9,10}$/.test(shippingInformation.phoneNumber)
-    ) {
-      errors.phoneNumber = 'Enter a valid UK phone number';
+    if (!isValidPhoneNumber(shippingInformation.phoneNumber)) {
+      errors.phoneNumber = INVALID_PHONE_MESSAGE;
     }
 
     if (!shippingInformation.address || shippingInformation.address.trim().length === 0) {
