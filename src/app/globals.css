@@ -24,6 +24,17 @@
   }
 }
 
+/* Sign-in page: short content must not leave blank space under the footer on tall screens. */
+body:has(> .login-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+body > .login-page {
+  flex: 1 0 auto;
+}
+
 /* Product PDP: fixed `BuyNow` bar — extra scroll space so footer content isn’t hidden behind it */
 html.has-product-sticky-buy-bar #site-footer {
   padding-bottom: calc(10rem + env(safe-area-inset-bottom, 0px));
