@@ -1,23 +1,30 @@
 "use client";
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ExclamationTriangleIcon, ShoppingBagIcon } from '@heroicons/react/24/outline';
 import Top from '@/app/customer/components/TopBar';
 import Sidebar from '@/app/customer/components/Sidebar';
 import { OrderCard } from './components';
+import ReturnItemModal from './components/ReturnModal';
 import { useOrders } from './hooks/useOrders';
 import type { Order } from './types';
+
+const primaryButton =
+  'inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
 
 export default function MyOrders() {
   const router = useRouter();
   const [selectedPage, setSelectedPage] = useState('My-Orders');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Use custom hook for orders management
   const {
     orders,
     isLoading,
     error,
+    refetchOrders,
+    refreshOrders,
     isModalOpen,
     currentOrder,
     openReturnModal,
@@ -30,25 +37,11 @@ export default function MyOrders() {
     setOrderImages,
   } = useOrders();
 
-  // Sidebar handlers
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
   const closeSidebar = () => setIsSidebarOpen(false);
 
-  // Navigation handler for starting chat
   const handleStartChat = (order: Order): void => {
     router.push(`/customer/messages?orderId=${order._id}&orderNumber=${order.orderNumber}`);
-  };
-
-  // Handler for opening return modal
-  const handleOpenReturnModal = (order: Order): void => {
-    openReturnModal(order);
-  };
-
-  // Handler for setting modal state (passed to OrderCard)
-  const setIsModalOpen = (isOpen: boolean): void => {
-    if (!isOpen) {
-      closeReturnModal();
-    }
   };
 
   return (
@@ -60,123 +53,115 @@ export default function MyOrders() {
         closeSidebar={closeSidebar}
         toggleSidebar={toggleSidebar}
       />
-      <div className={`lg:pl-72 ${isSidebarOpen ? 'pl-0' : ''}`}>
+      <div
+        className={`customer-account flex flex-col bg-gray-50 lg:pl-72 ${isSidebarOpen ? 'pl-0' : ''}`}
+      >
         <Top
           toggleSidebar={toggleSidebar}
           isSidebarOpen={isSidebarOpen}
           selectedPage={selectedPage}
           setSelectedPage={setSelectedPage}
         />
-        <div className="px-4 sm:px-6 lg:px-8">
-          <main className="py-16">
-            {/* Page Header */}
-            <div className="mx-auto w-full">
-              <div className="mx-auto">
-                <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
-                  Order history
-                </h1>
-                <p className="mt-2 text-sm text-gray-700">
-                  Check the status of recent orders, manage returns, and discover similar
-                  products.
-                </p>
-              </div>
-            </div>
+        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-5xl">
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">My orders</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              Track deliveries, start a return or message us about an order.
+            </p>
 
-            {/* Orders Section */}
-            <section aria-labelledby="recent-heading" className="mt-16">
-              <h2 id="recent-heading" className="sr-only">
-                Recent orders
-              </h2>
-
-              <div className="mx-auto">
-                {/* Loading State */}
-                {isLoading && (
-                  <div className="flex items-center justify-center py-12">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-green-600"></div>
-                    <span className="ml-3 text-gray-600">Loading orders...</span>
-                  </div>
-                )}
-
-                {/* Error State */}
-                {error && !isLoading && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-                    <svg
-                      className="mx-auto h-12 w-12 text-red-400 mb-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
+            <section aria-label="Your orders" aria-busy={isLoading} className="mt-6">
+              {isLoading && (
+                <div role="status" className="space-y-5">
+                  <span className="sr-only">Loading your orders</span>
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="animate-pulse rounded-xl border border-gray-200 bg-white p-5"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                      />
-                    </svg>
-                    <h3 className="text-lg font-medium text-red-800 mb-2">
-                      Error Loading Orders
-                    </h3>
-                    <p className="text-sm text-red-600">{error}</p>
-                  </div>
-                )}
+                      <div className="h-4 w-40 rounded bg-gray-200" />
+                      <div className="mt-6 flex gap-4">
+                        <div className="h-20 w-20 rounded-lg bg-gray-200" />
+                        <div className="flex-1 space-y-3 pt-1">
+                          <div className="h-4 w-2/3 rounded bg-gray-200" />
+                          <div className="h-4 w-1/4 rounded bg-gray-200" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-                {/* Empty State */}
-                {!isLoading && !error && orders.length === 0 && (
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-                    <svg
-                      className="mx-auto h-16 w-16 text-gray-300 mb-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                      />
-                    </svg>
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">No Orders Yet</h3>
-                    <p className="text-sm text-gray-500">
-                      You haven&apos;t placed any orders yet. Start shopping to see your
-                      orders here.
-                    </p>
-                    <button
-                      onClick={() => router.push('/')}
-                      className="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
-                    >
-                      Start Shopping
-                    </button>
-                  </div>
-                )}
+              {error && !isLoading && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-gray-200 bg-white px-6 py-14 text-center"
+                >
+                  <ExclamationTriangleIcon
+                    className="mx-auto h-10 w-10 text-red-500"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-4 text-base font-semibold text-gray-900">{error}</p>
+                  <button
+                    type="button"
+                    onClick={refetchOrders}
+                    className={`mt-6 ${primaryButton}`}
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
 
-                {/* Orders List */}
-                {!isLoading && !error && orders.length > 0 && (
-                  <div className="space-y-6">
-                    {orders.map((order) => (
-                      <OrderCard
-                        key={order._id}
-                        order={order}
-                        onStartChat={handleStartChat}
-                        onOpenReturnModal={handleOpenReturnModal}
-                        isModalOpen={isModalOpen}
-                        setIsModalOpen={setIsModalOpen}
-                        selectedReason={selectedReason}
-                        setSelectedReason={setSelectedReason}
-                        orderDetails={orderDetails}
-                        setOrderDetails={setOrderDetails}
-                        orderImages={orderImages}
-                        setOrderImages={setOrderImages}
-                        currentOrder={currentOrder}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
+              {!isLoading && !error && orders.length === 0 && (
+                <div className="rounded-xl border border-gray-200 bg-white px-6 py-14 text-center">
+                  <ShoppingBagIcon
+                    className="mx-auto h-12 w-12 text-gray-400"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-4 text-lg font-semibold text-gray-900">No orders yet</p>
+                  <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
+                    When you place an order, you can track it and manage returns here. Orders
+                    placed with a different email address won&apos;t show in this account.
+                  </p>
+                  <Link href="/" className={`mt-6 ${primaryButton}`}>
+                    Start shopping
+                  </Link>
+                </div>
+              )}
+
+              {!isLoading && !error && orders.length > 0 && (
+                <div className="space-y-5">
+                  {orders.map((order) => (
+                    <OrderCard
+                      key={order._id}
+                      order={order}
+                      onStartChat={handleStartChat}
+                      onOpenReturnModal={openReturnModal}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
+
+      {currentOrder && (
+        <ReturnItemModal
+          key={currentOrder._id}
+          isModalOpen={isModalOpen}
+          setIsModalOpen={(isOpen) => {
+            if (!isOpen) closeReturnModal();
+          }}
+          selectedReason={selectedReason}
+          setSelectedReason={setSelectedReason}
+          order={currentOrder}
+          orderDetails={orderDetails}
+          setOrderDetails={setOrderDetails}
+          orderImages={orderImages}
+          setOrderImages={setOrderImages}
+          onSubmitted={refreshOrders}
+        />
+      )}
     </>
   );
 }

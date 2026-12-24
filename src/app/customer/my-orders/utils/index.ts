@@ -24,24 +24,23 @@ export const formatTimelineTime = (dateString: string): string => {
 };
 
 /**
- * Format date in UK format (DD/MM/YYYY)
+ * Format date in UK format (e.g. 24 Dec 2026)
  */
 export const formatDateUK = (dateString: string): string => {
   return new Date(dateString).toLocaleDateString('en-GB', {
     year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+    month: 'short',
+    day: 'numeric',
   });
 };
 
 /**
- * Format time in UK format (HH:MM:SS)
+ * Format time in UK format (HH:MM)
  */
 export const formatTimeUK = (dateString: string): string => {
   return new Date(dateString).toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
   });
 };
 
@@ -49,11 +48,11 @@ export const formatTimeUK = (dateString: string): string => {
  * Calculate order details
  */
 export const calculateOrderDetails = (order: Order): OrderCalculations => {
-  const regularItems = order.cart;
+  const regularItems = Array.isArray(order.cart) ? order.cart : [];
 
-  const totalItems = regularItems.reduce((sum, item) => sum + item.qty, 0);
+  const totalItems = regularItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
   const saleAmount = regularItems.reduce(
-    (sum, item) => sum + (item.salePrice || 0) * item.qty,
+    (sum, item) => sum + (Number(item.salePrice) || 0) * (Number(item.qty) || 0),
     0
   );
 
@@ -69,24 +68,29 @@ export const calculateOrderDetails = (order: Order): OrderCalculations => {
   };
 };
 
-/**
- * Get border style based on order status
- */
-export const getOrderBorderStyle = (status: OrderStatus | string): string => {
+/** What the customer paid for products: the saved total, or the cart's when none was saved. */
+export const getProductsTotal = (order: Order, saleAmount: number): number =>
+  order.totalOrderValue == null || !Number.isFinite(Number(order.totalOrderValue))
+    ? saleAmount
+    : Number(order.totalOrderValue);
+
+/** Customer-facing label and badge colours for each order status. */
+export const getStatusBadge = (
+  status: OrderStatus | string
+): { label: string; className: string } => {
   switch (status) {
-    case 'Failed':
-      return 'border-l-4 border-b border-red-500 border-t border-r border-red-200';
     case 'Pending':
-      return 'border-l-4 border-b border-yellow-500 border-t border-r border-yellow-200';
+      return { label: 'Preparing', className: 'bg-amber-50 text-amber-800 ring-amber-200' };
+    case 'Approved':
+      return { label: 'Approved', className: 'bg-blue-50 text-blue-800 ring-blue-200' };
     case 'Shipped':
+      return { label: 'On its way', className: 'bg-blue-50 text-blue-800 ring-blue-200' };
     case 'Delivered':
-      return 'border-l-4 border-b border-green-500 border-t border-r border-green-200';
-    case 'Refunded':
-      return 'border-l-4 border-b border-blue-500 border-t border-r border-blue-200';
-    case 'Cancelled':
-      return 'border-l-4 border-b border-gray-500 border-t border-r border-gray-200';
+      return { label: 'Delivered', className: 'bg-teal-50 text-teal-800 ring-teal-200' };
+    case 'Failed':
+      return { label: 'Not completed', className: 'bg-red-50 text-red-800 ring-red-200' };
     default:
-      return 'border border-gray-200';
+      return { label: status, className: 'bg-gray-100 text-gray-700 ring-gray-200' };
   }
 };
 

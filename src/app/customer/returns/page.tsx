@@ -41,7 +41,7 @@ export default function ReturnsPage() {
         toggleSidebar={toggleSidebar}
       />
       <div
-        className={`lg:pl-72 ${isSidebarOpen ? 'pl-0' : ''} transition-all duration-300`}
+        className={`customer-account lg:pl-72 ${isSidebarOpen ? 'pl-0' : ''} transition-all duration-300`}
       >
         <Top
           toggleSidebar={toggleSidebar}

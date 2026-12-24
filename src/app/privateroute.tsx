@@ -2,7 +2,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useSelector } from "react-redux";
 import { useAuth } from "@/app/context/Auth";
+import type { RootState } from "@/app/lib/store";
  enum UserRoles {
   USER = "user",
   ADMIN = "admin",
@@ -19,8 +21,14 @@ const PrivateRoute = ({
 }: PrivateRouteProps) => {
   const { user } = useAuth();
   const router = useRouter();
+  // The saved sign-in is restored from localStorage just after the first render.
+  // Until then `user` is null even for signed-in customers, so don't redirect yet.
+  const isSessionRestored = useSelector((state: RootState) =>
+    Boolean(state._persist?.rehydrated)
+  );
 
   useEffect(() => {
+    if (!isSessionRestored) return;
     if (!user) {
       router.push(redirectTo);
     } else if (requiredRoles.length > 0 && !requiredRoles.includes(user.role)) {
@@ -36,7 +44,7 @@ const PrivateRoute = ({
           router.push("/login");
       }
     }
-  }, [user, requiredRoles, redirectTo, router]);
+  }, [isSessionRestored, user, requiredRoles, redirectTo, router]);
 
   // If user is not authenticated or doesn't have the required role, don't render the children
   if (

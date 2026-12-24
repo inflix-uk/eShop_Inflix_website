@@ -201,7 +201,7 @@ const Dashboard: React.FC = () => {
         isSidebarOpen={isSidebarOpen}
         closeSidebar={closeSidebar}
       />
-      <div className={isSidebarOpen ? "pl-0" : "lg:pl-72"}>
+      <div className={`customer-account ${isSidebarOpen ? "pl-0" : "lg:pl-72"}`}>
         <Top
           toggleSidebar={toggleSidebar}
           isSidebarOpen={isSidebarOpen}

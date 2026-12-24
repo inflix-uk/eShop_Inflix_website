@@ -15,6 +15,8 @@ interface UseReturnModalProps {
   orderImages: ImageFile[];
   setOrderImages: React.Dispatch<React.SetStateAction<ImageFile[]>>;
   onClose: () => void;
+  /** Called once the return request has been accepted by the server. */
+  onSubmitted?: () => void;
 }
 
 interface UseReturnModalReturn {
@@ -61,6 +63,7 @@ export const useReturnModal = ({
   orderImages,
   setOrderImages,
   onClose,
+  onSubmitted,
 }: UseReturnModalProps): UseReturnModalReturn => {
   // Step state
   const [step, setStep] = useState<number>(1);
@@ -180,6 +183,7 @@ export const useReturnModal = ({
       if (response.status === 200) {
         setIsSuccessModalOpen(true);
         closeModal();
+        onSubmitted?.();
       } else {
         toast.error(response.message || 'Failed to send return details');
       }
@@ -200,6 +204,7 @@ export const useReturnModal = ({
     orderImages,
     requestType,
     closeModal,
+    onSubmitted,
   ]);
 
   return {

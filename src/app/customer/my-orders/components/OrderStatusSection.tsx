@@ -3,234 +3,86 @@
 import type { FC } from 'react';
 import type { Order } from '../types';
 import { isReturnInitiated, getReturnStatusLabel } from '../utils';
-import ReturnItemModal from './ReturnModal';
 import { getTrackingUrl } from '@/utils/courierTracking';
 
 interface OrderStatusSectionProps {
   order: Order;
   onStartChat: (order: Order) => void;
   onOpenReturnModal: (order: Order) => void;
-  isModalOpen: boolean;
-  setIsModalOpen: (isOpen: boolean) => void;
-  selectedReason: string;
-  setSelectedReason: (reason: string) => void;
-  orderDetails: string;
-  setOrderDetails: (details: string) => void;
-  orderImages: { id: string; file: File }[];
-  setOrderImages: React.Dispatch<React.SetStateAction<{ id: string; file: File }[]>>;
-  isCurrentOrder: boolean;
 }
 
-// Chat Button Component
-const ChatButton: FC<{ onClick: () => void }> = ({ onClick }) => (
-  <button
-    onClick={onClick}
-    className="inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm bg-green-600 text-sm font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-600 transition-colors"
-  >
-    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-      />
-    </svg>
-    Start Chat
-  </button>
-);
+const buttonBase =
+  'inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
+const primaryButton = `${buttonBase} bg-primary text-white hover:bg-secondary`;
+const secondaryButton = `${buttonBase} border border-gray-300 bg-white text-gray-800 hover:bg-gray-50`;
 
-// Status Alert Component
-const StatusAlert: FC<{
-  type: 'error' | 'warning' | 'success' | 'info';
-  message: string;
-}> = ({ type, message }) => {
-  const styles = {
-    error: 'bg-red-50 border-red-200 text-red-800',
-    warning: 'bg-yellow-50 border-yellow-200 text-yellow-800',
-    success: 'bg-green-50 border-green-200 text-green-800',
-    info: 'bg-blue-50 border-blue-200 text-blue-800',
-  };
-
-  return (
-    <div className={`border rounded-lg p-4 ${styles[type]}`}>
-      <p className="text-sm font-semibold">{message}</p>
-    </div>
-  );
-};
-
-// Return Button Component
-const ReturnButton: FC<{
-  order: Order;
-  onOpenReturnModal: (order: Order) => void;
-}> = ({ order, onOpenReturnModal }) => {
-  const returnInitiated = isReturnInitiated(order);
-  const statusLabel = getReturnStatusLabel(order);
-
-  if (returnInitiated) {
-    return (
-      <div className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 text-sm font-medium text-gray-500">
-        <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        {statusLabel}
-      </div>
-    );
+const getStatusMessage = (order: Order): string => {
+  switch (order.status) {
+    case 'Pending':
+      return "We're preparing your order and it will be on its way soon.";
+    case 'Approved':
+      return 'Your order has been approved and is being processed.';
+    case 'Shipped': {
+      const { provider, trackingNumber } = order.shippingDetails || {};
+      return `Your order has been dispatched${provider ? ` with ${provider}` : ''}.${
+        trackingNumber ? ` Tracking number: ${trackingNumber}` : ''
+      }`;
+    }
+    case 'Delivered':
+      return 'Your order has been delivered.';
+    case 'Refunded':
+      return 'Your refund has been processed and should reach your account in 3 to 5 days.';
+    case 'Cancelled':
+      return 'This order has been cancelled. Message us if you have any questions.';
+    case 'Failed':
+      return "There was a problem and this order wasn't completed. Please message us for help.";
+    default:
+      return '';
   }
-
-  return (
-    <button
-      onClick={() => onOpenReturnModal(order)}
-      className="inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm bg-gray-900 text-sm font-medium text-white hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-colors"
-    >
-      Return This Item
-    </button>
-  );
 };
 
 const OrderStatusSection: FC<OrderStatusSectionProps> = ({
   order,
   onStartChat,
   onOpenReturnModal,
-  isModalOpen,
-  setIsModalOpen,
-  selectedReason,
-  setSelectedReason,
-  orderDetails,
-  setOrderDetails,
-  orderImages,
-  setOrderImages,
-  isCurrentOrder,
 }) => {
-  const handleStartChat = () => onStartChat(order);
+  const message = getStatusMessage(order);
+  const isShipped = order.status === 'Shipped';
+  const canReturn = isShipped || order.status === 'Delivered';
+  const trackingUrl = isShipped ? getTrackingUrl(order.shippingDetails) : '';
 
   return (
-    <div className="px-6 pb-6">
-      {/* Failed Status */}
-      {order.status === 'Failed' && (
-        <div className="space-y-4">
-          <StatusAlert
-            type="error"
-            message="Unfortunately, there was an issue with your order, and it has not been processed successfully. Please contact us for further assistance."
-          />
-          <ChatButton onClick={handleStartChat} />
-        </div>
-      )}
-
-      {/* Pending Status */}
-      {order.status === 'Pending' && (
-        <div className="space-y-4">
-          <StatusAlert
-            type="warning"
-            message="Your Order is Being Prepared and Will Be on Its Way Soon!"
-          />
-          <ChatButton onClick={handleStartChat} />
-        </div>
-      )}
-
-      {/* Shipped Status */}
-      {order.status === 'Shipped' && order.shippingDetails && (
-        <div className="space-y-4">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="text-sm font-semibold text-green-800 mb-2">
-              Your Order Has Been Dispatched and is on Its Way
-            </p>
-            <p className="text-sm text-green-700">
-              Your order has been dispatched via{' '}
-              <span className="font-semibold">{order.shippingDetails.provider}</span>. The
-              tracking number is{' '}
-              <span className="font-semibold">{order.shippingDetails.trackingNumber}</span>.
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            {/* Link for the courier the seller selected (was hard-coded to Royal Mail + order number). */}
-            {getTrackingUrl(order.shippingDetails) && (
-              <a
-                href={getTrackingUrl(order.shippingDetails)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors"
-              >
-                Track with {order.shippingDetails.provider || 'courier'}
-              </a>
-            )}
-            <ReturnButton order={order} onOpenReturnModal={onOpenReturnModal} />
-            <ChatButton onClick={handleStartChat} />
-          </div>
-          {isCurrentOrder && (
-            <ReturnItemModal
-              isModalOpen={isModalOpen}
-              setIsModalOpen={setIsModalOpen}
-              selectedReason={selectedReason}
-              setSelectedReason={setSelectedReason}
-              order={order}
-              orderDetails={orderDetails}
-              setOrderDetails={setOrderDetails}
-              orderImages={orderImages}
-              setOrderImages={setOrderImages}
-            />
-          )}
-        </div>
-      )}
-
-      {/* Refunded Status */}
-      {order.status === 'Refunded' && (
-        <div className="space-y-4">
-          <StatusAlert
-            type="success"
-            message="Your refund has been processed successfully and should reflect in your account in 3 to 5 Days"
-          />
-          <ChatButton onClick={handleStartChat} />
-        </div>
-      )}
-
-      {/* Cancelled Status */}
-      {order.status === 'Cancelled' && (
-        <div className="space-y-4">
-          <StatusAlert
-            type="error"
-            message="Your order has been successfully canceled. If you have any questions or need further assistance, feel free to contact us."
-          />
-          <ChatButton onClick={handleStartChat} />
-        </div>
-      )}
-
-      {/* Approved/Delivered Status */}
-      {(order.status === 'Approved' || order.status === 'Delivered') && (
-        <div className="space-y-4">
-          <StatusAlert
-            type="success"
-            message={
-              order.status === 'Delivered'
-                ? 'Your order has been delivered successfully!'
-                : 'Your order has been approved and is being processed.'
-            }
-          />
-          <div className="flex flex-col sm:flex-row gap-3">
-            {order.status === 'Delivered' && (
-              <ReturnButton order={order} onOpenReturnModal={onOpenReturnModal} />
-            )}
-            <ChatButton onClick={handleStartChat} />
-          </div>
-          {isCurrentOrder && order.status === 'Delivered' && (
-            <ReturnItemModal
-              isModalOpen={isModalOpen}
-              setIsModalOpen={setIsModalOpen}
-              selectedReason={selectedReason}
-              setSelectedReason={setSelectedReason}
-              order={order}
-              orderDetails={orderDetails}
-              setOrderDetails={setOrderDetails}
-              orderImages={orderImages}
-              setOrderImages={setOrderImages}
-            />
-          )}
-        </div>
-      )}
+    <div className="flex flex-col gap-4 border-t border-gray-200 px-5 py-4 md:flex-row md:items-center md:justify-between">
+      <p className="min-w-0 break-words text-sm text-gray-700">{message}</p>
+      <div className="flex flex-shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+        {canReturn &&
+          (isReturnInitiated(order) ? (
+            <span className="px-2 text-sm font-medium text-gray-600">
+              {getReturnStatusLabel(order)}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenReturnModal(order)}
+              className={secondaryButton}
+            >
+              Return an item
+            </button>
+          ))}
+        <button type="button" onClick={() => onStartChat(order)} className={secondaryButton}>
+          Message us
+        </button>
+        {trackingUrl && (
+          <a
+            href={trackingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={primaryButton}
+          >
+            Track parcel
+          </a>
+        )}
+      </div>
     </div>
   );
 };

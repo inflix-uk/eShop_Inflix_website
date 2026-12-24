@@ -5,11 +5,14 @@ import { useAuth } from '@/app/context/Auth';
 import { getUserOrders } from '../services/ordersService';
 import type { Order, ImageFile } from '../types';
 
+const LOAD_ERROR = "We couldn't load your orders. Please try again.";
+
 interface UseOrdersReturn {
   orders: Order[];
   isLoading: boolean;
   error: string | null;
   refetchOrders: () => Promise<void>;
+  refreshOrders: () => Promise<void>;
   // Modal state
   isModalOpen: boolean;
   currentOrder: Order | null;
@@ -42,30 +45,38 @@ export const useOrders = (): UseOrdersReturn => {
   const [orderDetails, setOrderDetails] = useState<string>('');
   const [orderImages, setOrderImages] = useState<ImageFile[]>([]);
 
-  // Fetch orders
-  const fetchOrders = useCallback(async () => {
+  // Fetch orders. `silent` keeps the current list on screen while refreshing.
+  const loadOrders = useCallback(async (silent: boolean) => {
     if (!userId) {
       setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
-    setError(null);
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     try {
       const response = await getUserOrders(userId);
-      if (response.status === 201) {
-        setOrders(response.orders);
-      } else {
-        setError('Failed to fetch orders');
+      // The API answers 201 with orders, and 200 with an empty list when the
+      // customer has none yet. Both are successes.
+      if (response.status === 200 || response.status === 201) {
+        setOrders(Array.isArray(response.orders) ? response.orders : []);
+        setError(null);
+      } else if (!silent) {
+        setError(LOAD_ERROR);
       }
     } catch (err) {
       console.error('Error fetching orders:', err);
-      setError('An error occurred while fetching orders');
+      if (!silent) setError(LOAD_ERROR);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [userId]);
+
+  const fetchOrders = useCallback(() => loadOrders(false), [loadOrders]);
+  const refreshOrders = useCallback(() => loadOrders(true), [loadOrders]);
 
   // Initial fetch
   useEffect(() => {
@@ -83,8 +94,8 @@ export const useOrders = (): UseOrdersReturn => {
   }, []);
 
   const closeReturnModal = useCallback(() => {
+    // currentOrder is kept so the return modal can still show its success message
     setIsModalOpen(false);
-    setCurrentOrder(null);
     // Clean up image URLs
     orderImages.forEach((image) => URL.revokeObjectURL(image.id));
     setOrderImages([]);
@@ -97,6 +108,7 @@ export const useOrders = (): UseOrdersReturn => {
     isLoading,
     error,
     refetchOrders: fetchOrders,
+    refreshOrders,
     isModalOpen,
     currentOrder,
     openReturnModal,
