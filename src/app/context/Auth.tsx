@@ -9,7 +9,10 @@ interface AuthContextType {
   user: User | null;
   ip: string;
   login: (user: User) => void;
+  /** Forgets the customer in this browser tab's store only. */
   logout: () => void;
+  /** Ends the session on the server too. Rejects, still signed in, if that fails. */
+  signOut: () => Promise<void>;
 }
 
 // Create context with a default value
@@ -39,9 +42,20 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     dispatch(logout());
   };
 
+  const signOutHandler = async () => {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/logout`, {
+      method: "POST",
+      credentials: "include",
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.success) throw new Error("Sign out failed");
+    dispatch(logout());
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, ip, login: loginHandler, logout: logoutHandler }}
+      value={{ user, ip, login: loginHandler, logout: logoutHandler, signOut: signOutHandler }}
     >
       {children}
     </AuthContext.Provider>

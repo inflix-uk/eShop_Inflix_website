@@ -4,6 +4,7 @@ import { useState, FC } from "react";
 import { useAuth } from "@/app/context/Auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "./Sidebar";
 import Image from "next/image";
 
@@ -53,8 +54,13 @@ const TopBar: FC<TopProps> = ({
     : "";
 
   const handleLogout = async () => {
-    await auth.logout();
-    router.push("/");
+    try {
+      await auth.signOut();
+      router.push("/");
+    } catch (error) {
+      console.error("Sign out failed:", error);
+      toast.error("You are still signed in. Check your connection and try again.");
+    }
   };
 
   const [isOpen, setIsOpen] = useState(false);
