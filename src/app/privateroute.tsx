@@ -19,7 +19,7 @@ const PrivateRoute = ({
   requiredRoles = [],
   redirectTo = "/login",
 }: PrivateRouteProps) => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const router = useRouter();
   // The saved sign-in is restored from localStorage just after the first render.
   // Until then `user` is null even for signed-in customers, so don't redirect yet.
@@ -45,6 +45,36 @@ const PrivateRoute = ({
       }
     }
   }, [isSessionRestored, user, requiredRoles, redirectTo, router]);
+
+  // The saved sign-in can outlive the server session, or name someone else.
+  // Sign out then, so nothing is shown or sent under the wrong account.
+  const userId = user?._id;
+  useEffect(() => {
+    if (!isSessionRestored || !userId) return;
+    let cancelled = false;
+
+    const checkSession = async () => {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/me`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok && res.status !== 401) return;
+        const sessionUserId = res.ok ? (await res.json())?.user?._id : null;
+        if (!cancelled && sessionUserId !== userId) logout();
+      } catch (error) {
+        // Server unreachable: keep the customer signed in.
+        console.error("Session check failed:", error);
+      }
+    };
+
+    checkSession();
+    return () => {
+      cancelled = true;
+    };
+    // `logout` is a new function on every render; only a new user needs a check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSessionRestored, userId]);
 
   // If user is not authenticated or doesn't have the required role, don't render the children
   if (
