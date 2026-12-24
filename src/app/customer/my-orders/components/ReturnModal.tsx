@@ -20,6 +20,7 @@ interface ReturnItemModalProps {
   setOrderDetails: (value: string) => void;
   orderImages: ImageFile[];
   setOrderImages: React.Dispatch<React.SetStateAction<ImageFile[]>>;
+  onSubmitted?: () => void;
 }
 
 const ReturnItemModal: FC<ReturnItemModalProps> = ({
@@ -32,6 +33,7 @@ const ReturnItemModal: FC<ReturnItemModalProps> = ({
   setOrderDetails,
   orderImages,
   setOrderImages,
+  onSubmitted,
 }) => {
   const {
     step,
@@ -62,6 +64,7 @@ const ReturnItemModal: FC<ReturnItemModalProps> = ({
     orderImages,
     setOrderImages,
     onClose: () => setIsModalOpen(false),
+    onSubmitted,
   });
 
   if (!isModalOpen) {
@@ -74,7 +77,7 @@ const ReturnItemModal: FC<ReturnItemModalProps> = ({
       <div className="fixed inset-0 bg-gray-800 bg-opacity-50 flex justify-center items-center z-50 px-2">
         <div
           className="bg-white p-2 md:p-4 rounded-lg w-full max-w-screen-md mx-auto"
-          style={{ height: '650px' }}
+          style={{ height: 'min(650px, calc(100dvh - 2rem))' }}
         >
           {/* Header */}
           <div className="flex justify-between items-center relative border-b pb-2">

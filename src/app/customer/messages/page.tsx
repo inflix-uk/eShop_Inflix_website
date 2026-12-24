@@ -520,7 +520,7 @@ export default function Messages() {
         toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
       />
 
-      <div className={`lg:pl-72 ${isSidebarOpen ? "pl-0" : ""}`}>
+      <div className={`customer-account lg:pl-72 ${isSidebarOpen ? "pl-0" : ""}`}>
         <Top
           toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           isSidebarOpen={isSidebarOpen}

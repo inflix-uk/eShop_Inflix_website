@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import Image from 'next/image';
+import { PhotoIcon } from '@heroicons/react/24/outline';
 import type { OrderItem } from '../types';
 import { getProductImageUrl } from '../utils';
 
@@ -11,66 +12,41 @@ interface ProductItemProps {
 const ProductItem: FC<ProductItemProps> = ({ item, baseUrl }) => {
   const imageUrl = getProductImageUrl(item, baseUrl);
   const mainProductName = item.productName || item.name;
+  // Prices can be saved as text on older orders
+  const price = Number(item.Price) || 0;
+  const salePrice = Number(item.salePrice) || 0;
 
   return (
-    <div className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg">
-      <div className="flex-shrink-0">
-        <div className="w-20 h-20 bg-white rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden">
-          {imageUrl ? (
-            <Image
-              src={imageUrl}
-              alt={item.metaDescription || mainProductName}
-              className="w-full h-full object-cover"
-              width={80}
-              height={80}
-              unoptimized
-            />
-          ) : (
-            <svg
-              className="w-10 h-10 text-gray-300"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-              />
-            </svg>
-          )}
-        </div>
-      </div>
-      <div className="flex-1 min-w-0">
-        <h3 className="text-sm font-semibold text-gray-900 truncate">
-          {mainProductName}
-        </h3>
-        {item.name && item.name !== mainProductName && (
-          <p className="text-xs text-gray-500 mt-0.5">{item.name}</p>
+    <li className="flex gap-4 py-4">
+      <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt={mainProductName || ''}
+            className="h-full w-full object-cover"
+            width={80}
+            height={80}
+            unoptimized
+          />
+        ) : (
+          <PhotoIcon className="h-8 w-8 text-gray-300" aria-hidden="true" />
         )}
-        <div className="mt-2 space-y-1">
-          <p className="text-sm text-gray-600">
-            <span className="font-medium">Quantity:</span> {item.qty}
-          </p>
-          <div className="flex items-center space-x-2">
-            {item.Price && item.Price !== item.salePrice && (
-              <span className="text-sm text-gray-500 line-through">
-                £{(item.Price || 0).toFixed(2)}
-              </span>
-            )}
-            <span className="text-sm font-semibold text-gray-900">
-              £{(item.salePrice || 0).toFixed(2)}
-            </span>
-          </div>
-          {item.SKU && (
-            <p className="text-xs text-gray-500">
-              <span className="font-medium">SKU:</span> {item.SKU}
-            </p>
-          )}
-        </div>
       </div>
-    </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-semibold text-gray-900">{mainProductName}</h3>
+        {item.name && item.name !== mainProductName && (
+          <p className="mt-0.5 text-sm text-gray-600">{item.name}</p>
+        )}
+        <p className="mt-1 text-sm text-gray-600">Quantity: {item.qty}</p>
+        {item.SKU && <p className="mt-1 text-xs text-gray-500">SKU: {item.SKU}</p>}
+      </div>
+      <div className="flex-shrink-0 text-right text-sm">
+        <p className="font-semibold text-gray-900">£{salePrice.toFixed(2)}</p>
+        {price > salePrice && (
+          <p className="text-gray-500 line-through">£{price.toFixed(2)}</p>
+        )}
+      </div>
+    </li>
   );
 };
 
