@@ -64,10 +64,11 @@ const ChatInput: FC<ChatInputProps> = ({
             value={messageText}
             onChange={(e) => onMessageChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isLoading}
           />
         </div>
         <button
+          // Keep the cursor in the text box when the button is clicked
+          onMouseDown={(e) => e.preventDefault()}
           onClick={onSend}
           className={`p-2.5 sm:p-2 bg-green-600 text-white rounded-lg hover:bg-green-700 active:bg-green-800 transition-colors flex items-center justify-center touch-manipulation min-w-[60px] sm:min-w-auto ${
             isDisabled ? 'opacity-50 cursor-not-allowed' : ''
