@@ -8,6 +8,8 @@ import Modal from "@/app/components/common/Modal";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Image from "next/image";
+import PhoneNumberInput from "@/app/components/common/PhoneNumberInput";
+import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from "@/app/utils/phone";
 
 interface FormData {
   firstName: string;
@@ -135,6 +137,15 @@ const Dashboard: React.FC = () => {
 
   // Save updated user information
   const saveUpdatedInfo = async () => {
+    if (
+      formData.phone &&
+      formData.phone !== auth?.user?.phoneNumber &&
+      !isValidPhoneNumber(formData.phone)
+    ) {
+      toast.error(INVALID_PHONE_MESSAGE);
+      return;
+    }
+
     try {
       const response = await axios.patch(`${auth.ip}update/user/${userId}`, {
         firstName: formData.firstName,
@@ -441,12 +452,14 @@ const Dashboard: React.FC = () => {
                         <label className="block text-sm font-semibold text-gray-700 mb-2">
                           Phone
                         </label>
-                        <input
-                          type="text"
+                        <PhoneNumberInput
+                          id="phone"
                           name="phone"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className="rounded-lg border border-gray-300"
                           value={formData.phone}
-                          onChange={handleInputChange}
+                          onChange={(phone) =>
+                            setFormData((current) => ({ ...current, phone }))
+                          }
                         />
                       </div>
                     </div>

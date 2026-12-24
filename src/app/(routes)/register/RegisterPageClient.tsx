@@ -17,6 +17,8 @@ import {
 } from "@/app/lib/features/register/registerSlice";
 import { RootState } from "@/app/lib/store";
 import { useAppDispatch, useAppSelector } from "@/app/lib/hooks";
+import PhoneNumberInput from "@/app/components/common/PhoneNumberInput";
+import { INVALID_PHONE_MESSAGE, isValidPhoneNumber } from "@/app/utils/phone";
 
 type RegisterPageClientProps = {
   logoSrc: string | null;
@@ -64,7 +66,6 @@ export default function RegisterPageClient({
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const nameRegex = /^[a-zA-Z]+(?: [a-zA-Z]+)?$/;
-    const phoneRegex = /^(?:0|\+?44)(?:\d\s?){9,10}$/;
 
     const validationErrors: Record<string, string> = {};
     let valid = true;
@@ -84,8 +85,8 @@ export default function RegisterPageClient({
       valid = false;
     }
 
-    if (!phoneNumber || !phoneRegex.test(phoneNumber)) {
-      validationErrors.phoneNumber = "Enter a valid UK phone number";
+    if (!isValidPhoneNumber(phoneNumber)) {
+      validationErrors.phoneNumber = INVALID_PHONE_MESSAGE;
       valid = false;
     }
 
@@ -209,23 +210,17 @@ export default function RegisterPageClient({
                 htmlFor="phone"
                 className="block text-sm font-medium leading-6 text-gray-900"
               >
-                Phone
+                Mobile number
               </label>
               <div className="mt-2">
-                <input
+                <PhoneNumberInput
                   id="phone"
                   name="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  className="block w-full rounded-md border-0 py-1.5 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm sm:leading-6"
+                  className="rounded-md border border-gray-300 [&_input]:py-1.5"
                   value={phoneNumber}
-                  onChange={(e) => dispatch(setPhoneNumber(e.target.value))}
+                  onChange={(value) => dispatch(setPhoneNumber(value))}
+                  error={errors.phoneNumber}
                 />
-                {errors.phoneNumber && (
-                  <p className="text-red-500 text-sm mt-1">
-                    {errors.phoneNumber}
-                  </p>
-                )}
               </div>
             </div>
             <div>

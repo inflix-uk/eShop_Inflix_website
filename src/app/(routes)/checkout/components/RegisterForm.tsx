@@ -5,6 +5,7 @@ import { useAuth } from "@/app/context/Auth";
 import axios from "axios";
 import NewsletterSuccessModal from "@/app/components/common/NewsletterSuccessModal"; // Adjust the import path as needed
 import AddressAutocomplete from "./AddressAutocomplete";
+import PhoneNumberInput from "@/app/components/common/PhoneNumberInput";
 
 interface ShippingInformation {
   firstName: string;
@@ -289,23 +290,19 @@ const RegisterForm: FC<RegisterFormProps> = ({
           {/* Phone Number */}
           <div className="sm:col-span-2 col-span-2">
             <div className="mt-1">
-              <input
-                type="text"
+              <PhoneNumberInput
                 id="phone"
                 name="phoneNumber"
-                placeholder="Phone Number"
-                className={`block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500 sm:text-sm ${
-                  errors.phoneNumber ? "border-red-600" : ""
-                }`}
+                placeholder="Mobile Number"
                 value={shippingInformation.phoneNumber}
-                onChange={handleShippingChange}
+                onChange={(value) =>
+                  handleShippingChange({
+                    target: { name: "phoneNumber", value },
+                  } as ChangeEvent<HTMLInputElement>)
+                }
+                error={errors.phoneNumber}
                 required
               />
-              {errors.phoneNumber && (
-                <p className="text-red-600 text-sm mt-2">
-                  {errors.phoneNumber}
-                </p>
-              )}
             </div>
           </div>
 
