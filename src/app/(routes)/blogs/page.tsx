@@ -208,7 +208,7 @@ function BlogsContent() {
 
   return (
     <>
-      <LoadingBar color="#046d38" progress={progress} onLoaderFinished={() => setProgress(0)} />
+      <LoadingBar color="var(--primary)" progress={progress} onLoaderFinished={() => setProgress(0)} />
       {/* <Nav /> */}
       <NavbarVariantTestBar config={navbarVariantTestConfig} />
       <BreadCrumb breadcrumb={breadCrumb} />

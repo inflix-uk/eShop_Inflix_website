@@ -118,7 +118,7 @@ export default function RegisterPageClient({
   return (
     <>
       <LoadingBar
-        color="#046d38"
+        color="var(--primary)"
         progress={progress}
         onLoaderFinished={() => dispatch(setProgress(0))}
       />

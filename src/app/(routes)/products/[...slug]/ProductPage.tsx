@@ -50,7 +50,6 @@ import BreadCrumb from "@/app/components/common/Breadcrumb";
 import NewsletterModal from "@/app/components/common/NewsletterModal";
 import ConditionDescription from "../components/ConditionDescription";
 import ReviewsDiv from "../components/ReviewsDiv";
-import Loading from "@/app/components/Loading";
 import ProductExpressCheckout from "../components/ProductExpressCheckout";
 
 import TrustBoxWidget from "@/app/components/trusBoxWidget";
@@ -1366,10 +1365,10 @@ export default function ProductPage({
             />
 
             <TrustBoxWidget />
-            <Suspense fallback={<Loading />}>
+            <Suspense fallback={null}>
               <RecentlyViewed product={product!} />
             </Suspense>
-            <Suspense fallback={<Loading />}>
+            <Suspense fallback={null}>
               <ProductsYouMayLike
                 productId={product._id}
                 currentProductName={product.name}

@@ -98,7 +98,7 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <LoadingBar
-        color="#046d38"
+        color="var(--primary)"
         progress={progress}
         onLoaderFinished={() => setProgress(0)}
       />
