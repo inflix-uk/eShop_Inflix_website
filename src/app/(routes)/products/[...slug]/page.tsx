@@ -19,6 +19,7 @@ import {
   generateProductSchema,
   resolveProductPageJsonLdObjects,
 } from "@/app/(routes)/products/services/seoService";
+import { getShippingOptionsServer } from "@/app/(routes)/products/services/shippingSchemaService";
 import { summarizeProductReviews } from "@/app/(routes)/products/lib/productReviewsClient";
 import { getStoreIdentity } from "@/lib/storeIdentity";
 import { buildFaqPageJsonLd } from "@/app/lib/faqJsonLd";
@@ -429,10 +430,11 @@ export default async function Product({
       notFound();
     }
 
-    const [product, navbarVariantTestConfig, badges] = await Promise.all([
+    const [product, navbarVariantTestConfig, badges, shippingOptions] = await Promise.all([
       getProductData(productUrl),
       getNavbarVariantTestPublicServer(),
       getProductBadgesServer(),
+      getShippingOptionsServer(),
     ]);
 
     if (!product) {
@@ -495,6 +497,7 @@ export default async function Product({
         selectedVariant: isVariantSelected ? selectedVariant : null,
         reviewData: reviewSummary,
         siteName: storeIdentity?.siteName,
+        shippingOptions,
       }),
       generateAutoBusinessSchema(),
       getSiteWideSchemaPublic().catch(() => [] as string[]),
