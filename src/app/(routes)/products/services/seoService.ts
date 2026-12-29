@@ -12,6 +12,7 @@ import {
   toSchemaOrgShortEnum,
 } from "@/app/lib/jsonLdMerge";
 import { cleanCmsText } from "@/app/lib/cleanCmsText";
+import { getDefaultPricedVariant } from "./priceService";
 
 type ProductVariantLike = {
   name?: string;
@@ -241,8 +242,12 @@ export async function generateProductSchema(
       ? (product.variantValues[0] as ProductVariantLike)
       : null);
 
-  const salePrice = parseMoney(variant?.salePrice);
-  const listPrice = parseMoney(variant?.Price);
+  // With several sizes/colours and none in the URL, offer the variant whose price the page shows.
+  // Its SKU, codes and images stay off the product, which stands for all the variants.
+  const offerVariant: ProductVariantLike | null = variant || getDefaultPricedVariant(product);
+
+  const salePrice = parseMoney(offerVariant?.salePrice);
+  const listPrice = parseMoney(offerVariant?.Price);
   const activePrice =
     salePrice != null && salePrice > 0
       ? salePrice
@@ -250,7 +255,7 @@ export async function generateProductSchema(
         ? listPrice
         : null;
 
-  const quantity = Number(variant?.Quantity ?? 0);
+  const quantity = Number(offerVariant?.Quantity ?? 0);
   const inStock = Number.isFinite(quantity) ? quantity > 0 : true;
 
   // Prefer SEO meta title/description (variant meta when that URL is selected)
@@ -275,7 +280,7 @@ export async function generateProductSchema(
   const brandName = String(product.brand || sellerName).trim();
   const conditionSource =
     cleanCmsText(product.condition) ||
-    variant?.name ||
+    offerVariant?.name ||
     "";
 
   const validFromDate = (() => {
