@@ -12,6 +12,8 @@ import {
   toSchemaOrgShortEnum,
 } from "@/app/lib/jsonLdMerge";
 import { cleanCmsText } from "@/app/lib/cleanCmsText";
+import { getDefaultPricedVariant } from "./priceService";
+import { buildShippingDetails, type ShippingOptions } from "./shippingSchemaService";
 
 type ProductVariantLike = {
   name?: string;
@@ -36,6 +38,8 @@ export type GenerateProductSchemaOptions = {
     "averageRating" | "totalReviews" | "reviews"
   > | null;
   siteName?: string;
+  /** Delivery options from admin; left out of the schema when unknown. */
+  shippingOptions?: ShippingOptions | null;
 };
 
 function resolveAssetUrl(asset: { url?: string; path?: string } | string | null | undefined): string | null {
@@ -163,47 +167,6 @@ function collectImages(
   return Array.from(new Set(ordered));
 }
 
-function buildShippingDetails() {
-  return {
-    "@type": "OfferShippingDetails",
-    shippingRate: {
-      "@type": "MonetaryAmount",
-      value: 0,
-      currency: "GBP",
-    },
-    shippingDestination: {
-      "@type": "DefinedRegion",
-      addressCountry: "GB",
-    },
-    deliveryTime: {
-      "@type": "ShippingDeliveryTime",
-      handlingTime: {
-        "@type": "QuantitativeValue",
-        minValue: 0,
-        maxValue: 1,
-        unitCode: "DAY",
-      },
-      transitTime: {
-        "@type": "QuantitativeValue",
-        minValue: 1,
-        maxValue: 3,
-        unitCode: "DAY",
-      },
-    },
-  };
-}
-
-function buildReturnPolicy() {
-  return {
-    "@type": "MerchantReturnPolicy",
-    applicableCountry: "GB",
-    returnPolicyCategory: "MerchantReturnFiniteReturnWindow",
-    merchantReturnDays: 30,
-    returnMethod: "ReturnByMail",
-    returnFees: "FreeReturn",
-  };
-}
-
 export const escapeJsonLdForScriptTag = escapeJsonLdShared;
 
 export async function generateOrganizationSchema(siteName = "Aroma Desire") {
@@ -230,7 +193,7 @@ export async function generateProductSchema(
   product: ProductData,
   options: GenerateProductSchemaOptions
 ): Promise<Record<string, unknown>> {
-  const { slugPath, selectedVariant, reviewData, siteName } = options;
+  const { slugPath, selectedVariant, reviewData, siteName, shippingOptions } = options;
   const site = await getCanonical("");
   const productPageUrl = await getCanonical(`/products/${slugPath.replace(/^\/+/, "")}`);
   const sellerName = (siteName || "").trim() || "Aroma Desire";
@@ -241,8 +204,12 @@ export async function generateProductSchema(
       ? (product.variantValues[0] as ProductVariantLike)
       : null);
 
-  const salePrice = parseMoney(variant?.salePrice);
-  const listPrice = parseMoney(variant?.Price);
+  // With several sizes/colours and none in the URL, offer the variant whose price the page shows.
+  // Its SKU, codes and images stay off the product, which stands for all the variants.
+  const offerVariant: ProductVariantLike | null = variant || getDefaultPricedVariant(product);
+
+  const salePrice = parseMoney(offerVariant?.salePrice);
+  const listPrice = parseMoney(offerVariant?.Price);
   const activePrice =
     salePrice != null && salePrice > 0
       ? salePrice
@@ -250,7 +217,7 @@ export async function generateProductSchema(
         ? listPrice
         : null;
 
-  const quantity = Number(variant?.Quantity ?? 0);
+  const quantity = Number(offerVariant?.Quantity ?? 0);
   const inStock = Number.isFinite(quantity) ? quantity > 0 : true;
 
   // Prefer SEO meta title/description (variant meta when that URL is selected)
@@ -275,7 +242,7 @@ export async function generateProductSchema(
   const brandName = String(product.brand || sellerName).trim();
   const conditionSource =
     cleanCmsText(product.condition) ||
-    variant?.name ||
+    offerVariant?.name ||
     "";
 
   const validFromDate = (() => {
@@ -290,6 +257,10 @@ export async function generateProductSchema(
     return new Date().toISOString().split("T")[0];
   })();
 
+  const shippingDetails = buildShippingDetails(shippingOptions, activePrice);
+
+  // No return policy here: each store has its own, so it is set in Search Console or
+  // Merchant Center instead of being guessed.
   const offer: Record<string, unknown> = {
     "@type": "Offer",
     url: productPageUrl,
@@ -301,8 +272,7 @@ export async function generateProductSchema(
       name: sellerName,
       url: site,
     },
-    shippingDetails: buildShippingDetails(),
-    hasMerchantReturnPolicy: buildReturnPolicy(),
+    ...(shippingDetails.length > 0 && { shippingDetails }),
   };
 
   if (activePrice != null) {

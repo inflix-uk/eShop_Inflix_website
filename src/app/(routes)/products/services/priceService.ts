@@ -1,3 +1,5 @@
+import { getVariantKind } from "../utils/variantUtils";
+
 /** A price typed in admin can be a number, a string, "" or null. Returns null unless it is above zero. */
 export const toPrice = (value: unknown): number | null => {
   const n = Number(value);
@@ -17,6 +19,23 @@ export const getStrikePrice = (variant: any, unitPrice: number | null): number |
   return regular !== null && unitPrice !== null && regular > unitPrice ? regular : null;
 };
 
-/** The variant whose price is shown before the customer picks one: the first that has a price. */
-export const getDefaultPricedVariant = (product: any): any =>
-  product?.variantValues?.find((v: any) => getVariantUnitPrice(v) !== null) ?? null;
+/**
+ * The variant whose price is shown before the customer picks one, and the one Google is told about:
+ * the first in-stock variant with a price, or the first with a price when all are sold out.
+ * When every picker is condition or storage the page pre-selects the cheapest in-stock variant, so use that.
+ */
+export const getDefaultPricedVariant = (product: any): any => {
+  const priced = (product?.variantValues || []).filter((v: any) => getVariantUnitPrice(v) !== null);
+  const inStock = priced.filter((v: any) => Number(v.Quantity) > 0);
+  if (inStock.length === 0) return priced[0] ?? null;
+
+  const pickers = product?.variantNames || [];
+  const isPreselected =
+    pickers.length > 0 &&
+    pickers.every((p: any) => ["condition", "storage"].includes(getVariantKind(p?.name || "")));
+  if (!isPreselected) return inStock[0];
+
+  return inStock.reduce((best: any, v: any) =>
+    getVariantUnitPrice(v)! < getVariantUnitPrice(best)! ? v : best
+  );
+};
